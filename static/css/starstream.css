@@ -368,8 +368,13 @@ dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width:
 	.save-bar { bottom: 16px; }
 	.map-wrap { margin: 0; height: auto; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 	.dash { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
-	.dash .map-col { position: sticky; top: calc(var(--topbar) + 20px); }
-	.dash .map-wrap { height: auto; aspect-ratio: 4 / 3; max-height: calc(100dvh - var(--topbar) - 96px); min-height: 320px; }
+	.dash .map-col { position: sticky; top: calc(var(--topbar) + 16px); min-width: 0; }
+	.dash .map-wrap {
+		width: 100%;
+		height: calc(100dvh - var(--topbar) - 48px);
+		min-height: 360px;
+		aspect-ratio: auto;
+	}
 	.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 	.grid.two > .card + .card { margin-top: 0; }
 	.settings-nav { margin: 0 0 14px; padding: 0 0 4px; }
