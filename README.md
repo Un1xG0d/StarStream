@@ -23,7 +23,7 @@ Satellite positions and passes are calculated on the Pi from orbital elements (C
 
 ## What you need
 
-- Raspberry Pi 4 (or newer) with [Raspberry Pi OS Lite (64-bit)](https://www.raspberrypi.com/software/)
+- Raspberry Pi 4 (or newer) with [Raspberry Pi OS Lite (64-bit)](https://www.raspberrypi.com/software/). Use the current release: weather images need Raspberry Pi OS 12 (bookworm) or newer, and older releases no longer receive updates.
 - An RTL-SDR receiver, for example the [RTL-SDR Blog kit](https://a.co/d/3p9rCar), and an antenna for the bands you want (2 m / 70 cm for the ISS, 137 MHz for weather satellites)
 - Optional: a USB GPS receiver such as the [GlobalSat BU-353-S4](https://www.amazon.com/GlobalSat-BU-353-S4-Receiver-Black-Improved-New/dp/B098L799NH). Without one, enter your coordinates under Settings.
 
@@ -52,7 +52,7 @@ Three features need an account elsewhere. All are optional; StarStream works wit
 | --- | --- |
 | `NGROK_AUTHTOKEN` | Remote access to the dashboard through an [ngrok](https://ngrok.com/) tunnel |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | An email with the dashboard address every time the Pi starts ([create an app password](https://myaccount.google.com/apppasswords)) |
-| `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings |
+| `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings. Only the parts of a recording in which a transmission was heard are sent; a pass with nothing but hiss is not sent at all. |
 
 `N2YO_API_KEY` from earlier installations is no longer used; you can leave it in place.
 
@@ -137,6 +137,7 @@ Start with `make doctor`. It checks each part and says what to do about anything
 | No GPS fix | The receiver needs a view of the sky and can take several minutes. Check `cgps`. StarStream uses the last saved position meanwhile. |
 | No passes are listed | StarStream needs a location (GPS fix or manual coordinates) and satellite data (downloaded automatically when online; see Settings > System). |
 | Weather passes record but give no image | Use a 137 MHz antenna with a clear view, prefer passes above 30 degrees, and try a fixed gain (around 35 to 40 dB) in the profile. The capture log in the recording's details shows whether SatDump locked onto the signal. |
+| "SatDump is installed but cannot start" | The system is older than Raspberry Pi OS 12 (bookworm). Everything else keeps working. For weather images, back up the station (see above), put the current Raspberry Pi OS Lite (64-bit) on the SD card, install StarStream again and copy the backup back before running `make install`. |
 | No remote address | Settings > Remote access shows the reason. The tunnel needs `NGROK_AUTHTOKEN`, a dashboard password and an internet connection. Details: `journalctl -u starstream-tunnel -n 50`. |
 | No start-up email | Use "Send a test email" under Settings > Email; the message explains what Gmail rejected. An app password is required, not your normal Gmail password. |
 | Forgotten dashboard password | Run `make configure` on the Pi. |
