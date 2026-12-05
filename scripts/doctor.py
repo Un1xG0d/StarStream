@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import socket
+import tempfile
 import stat
 import subprocess
 import sys
@@ -82,12 +83,20 @@ def check_programs(settings):
 		found = shutil.which(program)
 		report("ok" if found else ("fail" if required else "warn"), f"{os.path.basename(program)} ({purpose})" + ("" if found else " not found"), "Run `make install`.")
 	if shutil.which(controls.SOX):
-		_status, output = run([controls.SOX, "--help-format", "mp3"])
-		can_write = "Writes: yes" in output
+		# The wording of sox's own format list differs between systems, so write a tiny file and see.
+		with tempfile.TemporaryDirectory() as folder:
+			sample = os.path.join(folder, "check.mp3")
+			run([controls.SOX, "-n", "-r", "8000", "-c", "1", sample, "trim", "0", "0.2"])
+			can_write = os.path.isfile(sample) and os.path.getsize(sample) > 0
 		report("ok" if can_write else "fail", "sox can write MP3" if can_write else "sox cannot write MP3", "Install libsox-fmt-mp3 (run `make install`).")
-	satdump = settings.load_settings()["weather"]["satdump_path"]
-	found = shutil.which(satdump)
-	report("ok" if found else "warn", "SatDump (decodes weather images)" + ("" if found else " not found: weather images are unavailable"), "Run `make install`, or see https://www.satdump.org/")
+	problem = settings.satdump_problem()
+	if not problem:
+		report("ok", "SatDump (decodes weather images)")
+	elif "not installed" in problem:
+		report("warn", "SatDump not found: weather images are unavailable", "Run `make install`, or see https://www.satdump.org/")
+	else:
+		report("warn", "SatDump is installed but cannot start on this system: weather images are unavailable",
+			"It needs Raspberry Pi OS 12 (bookworm) or newer. Everything else works on this system.")
 
 def check_receiver():
 	section("Receiver")
@@ -103,8 +112,14 @@ def check_receiver():
 	else:
 		report("fail", "No RTL-SDR receiver found on USB", "Plug it in (preferably into a USB 2 port or powered hub) and run `make doctor` again.")
 	loaded = read("/proc/modules") or ""
-	blocked = "dvb_usb_rtl28xxu" in loaded
-	report("fail" if blocked else "ok", "The DVB-T driver is holding the receiver" if blocked else "DVB-T driver is not in the way", "Run `make install`, then restart the Raspberry Pi.")
+	# The radio programs take the receiver away from the TV driver each time they start, so a
+	# loaded driver is not an error; switching it off (the installer does) just avoids the detour.
+	if "dvb_usb_rtl28xxu" not in loaded:
+		report("ok", "DVB-T driver is not in the way")
+	elif os.path.exists("/etc/modprobe.d/starstream-rtlsdr.conf"):
+		report("warn", "The DVB-T (television) driver stays loaded until the next restart", "Recording works in the meantime. Restart the Raspberry Pi when convenient: `sudo reboot`.")
+	else:
+		report("warn", "The DVB-T (television) driver is loaded", "Run `make install`, then restart the Raspberry Pi.")
 	if shutil.which("id"):
 		_status, groups = run(["id", "-nG"])
 		_status, all_groups = run(["id", "-nG", os.environ.get("USER", "")])
@@ -113,13 +128,15 @@ def check_receiver():
 
 def check_gps():
 	section("GPS")
-	if not shutil.which("gpsd"):
-		report("warn", "gpsd is not installed: the saved or manual location is used", "Run `make install`.")
-		return
 	try:
 		connection = socket.create_connection(("127.0.0.1", 2947), timeout=3)
 	except OSError:
-		report("warn", "gpsd is not answering: the saved or manual location is used", "Check with `systemctl status gpsd.socket`.")
+		# gpsd lives in /usr/sbin, which is not always on the search path.
+		search_path = os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/sbin"])
+		if shutil.which("gpsd", path=search_path):
+			report("warn", "gpsd is not answering: the saved or manual location is used", "Check with `systemctl status gpsd.socket`.")
+		else:
+			report("warn", "gpsd is not installed: the saved or manual location is used", "Run `make install`.")
 		return
 	fix, devices = None, None
 	try:

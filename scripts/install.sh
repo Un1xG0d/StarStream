@@ -33,7 +33,9 @@ step "Checking the system"
 [ "$(id -u)" -ne 0 ] || die "Run the installer as your normal user, not with sudo. It asks for sudo itself when needed."
 command -v apt-get >/dev/null || die "This installer needs a Debian-based system such as Raspberry Pi OS."
 command -v systemctl >/dev/null || die "systemd was not found."
-sudo -v || die "Your user needs sudo rights to install packages and services."
+# `sudo -n true` succeeds without a prompt on a Pi where sudo needs no password;
+# `sudo -v` would still ask there, so it is only the fallback for other setups.
+sudo -n true 2>/dev/null || sudo -v || die "Your user needs sudo rights to install packages and services."
 
 ARCH="$(dpkg --print-architecture)"
 . /etc/os-release
@@ -80,6 +82,21 @@ fi
 # ---------------------------------------------------------------------------
 step "Installing system packages"
 # ---------------------------------------------------------------------------
+apt_install() {
+	# --no-remove: never let an install take other packages off the system.
+	sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-remove "$@"
+}
+
+# On an older system the python3-venv on offer can belong to a newer build of Python that
+# can no longer be downloaded. The build that matches the installed Python usually still can.
+install_matching_venv() {
+	local name version
+	name="python$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+	version="$(dpkg-query -W -f='${Version}' "$name" 2>/dev/null)" || return 1
+	[ -n "$version" ] || return 1
+	apt_install "$name-venv=$version" python3-venv
+}
+
 PACKAGES=(python3 python3-venv python3-pip git curl unzip ca-certificates rtl-sdr sox libsox-fmt-mp3 multimon-ng gpsd gpsd-clients)
 MISSING=()
 for package in "${PACKAGES[@]}"; do
@@ -89,8 +106,19 @@ if [ "${#MISSING[@]}" -eq 0 ]; then
 	info "All packages are already installed."
 elif [ "$ONLINE" -eq 1 ]; then
 	info "Installing: ${MISSING[*]}"
-	sudo apt-get update -qq
-	sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${MISSING[@]}"
+	sudo apt-get update -qq || warn "The package lists could not be refreshed."
+	if ! apt_install "${MISSING[@]}"; then
+		# One package that cannot be downloaded should not hold back the others.
+		info "That did not work in one go; installing the packages one at a time."
+		for package in "${MISSING[@]}"; do
+			if apt_install "$package"; then
+				continue
+			elif [ "$package" = "python3-venv" ] && install_matching_venv; then
+				continue
+			fi
+			warn "The package $package could not be installed. Try: sudo apt install $package"
+		done
+	fi
 else
 	warn "Not installed yet (no internet): ${MISSING[*]}"
 fi
@@ -98,25 +126,49 @@ fi
 # ---------------------------------------------------------------------------
 step "Installing the weather-image decoder (SatDump)"
 # ---------------------------------------------------------------------------
-if command -v satdump >/dev/null; then
+# Being installed is not enough: a package built for a newer system installs without complaint
+# and then fails to start. Starting it without arguments makes it print its usage and leave.
+satdump_runs() {
+	command -v satdump >/dev/null || return 1
+	local output status=0
+	output="$(timeout 20 satdump </dev/null 2>&1)" || status=$?
+	[ "$status" -ne 126 ] && [ "$status" -ne 127 ] && ! grep -Eq 'error while loading shared libraries|not found \(required by' <<<"$output"
+}
+# The package from SatDump's authors is built on Debian 12 and needs its C library (2.35 or newer).
+C_LIBRARY="$( (getconf GNU_LIBC_VERSION || true) 2>/dev/null | awk '{print $2}')"
+C_LIBRARY="${C_LIBRARY:-0}"
+c_library_at_least() {
+	[ "$(printf '%s\n%s\n' "$1" "$C_LIBRARY" | sort -V | head -1)" = "$1" ]
+}
+TOO_OLD="this system (${PRETTY_NAME:-unknown}) is older than Raspberry Pi OS 12 (bookworm), which SatDump needs. Everything except weather images works here. For weather images, put the current Raspberry Pi OS Lite (64-bit) on the SD card and run 'make install' again."
+
+if satdump_runs; then
 	info "SatDump is already installed."
+elif command -v satdump >/dev/null; then
+	warn "SatDump is installed but cannot start: $TOO_OLD"
 elif [ "$ONLINE" -eq 0 ]; then
 	warn "SatDump was not installed (no internet). Weather images need it."
 elif apt-cache policy satdump 2>/dev/null | grep -q 'Candidate: [0-9]'; then
 	info "Installing SatDump from the system package list."
-	sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq satdump || warn "SatDump could not be installed with apt. Weather images will not work until it is installed."
-elif [ "$ARCH" = "arm64" ]; then
+	if apt_install satdump && satdump_runs; then
+		info "SatDump installed."
+	else
+		warn "SatDump could not be installed with apt. Weather images will not work until it is installed."
+	fi
+elif [ "$ARCH" != "arm64" ]; then
+	warn "No ready-made SatDump package for $ARCH. See https://www.satdump.org/ to build it; everything except weather images works without it."
+elif ! c_library_at_least 2.35; then
+	warn "SatDump was not installed: $TOO_OLD"
+else
 	info "Downloading SatDump $SATDUMP_VERSION (about 35 MB)."
 	DEB="$(mktemp --suffix=.deb)"
 	chmod 644 "$DEB"
-	if curl -fL --retry 3 -o "$DEB" "$SATDUMP_DEB_URL" && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$DEB"; then
+	if curl -fL --retry 3 -o "$DEB" "$SATDUMP_DEB_URL" && apt_install "$DEB" && satdump_runs; then
 		info "SatDump installed."
 	else
 		warn "SatDump could not be installed automatically. See https://www.satdump.org/ and install it by hand; everything except weather images works without it."
 	fi
 	rm -f "$DEB"
-else
-	warn "No ready-made SatDump package for $ARCH. See https://www.satdump.org/ to build it; everything except weather images works without it."
 fi
 
 # The original StarStream used noaa-apt for the NOAA satellites. They are retired, so it is
@@ -135,8 +187,16 @@ fi
 # ---------------------------------------------------------------------------
 step "Setting up Python"
 # ---------------------------------------------------------------------------
+# A half-made environment (no pip inside) is left behind when the venv package is missing.
+if [ -d .venv ] && ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
+	info "The Python environment in .venv is incomplete; making it again."
+	rm -rf .venv
+fi
 if [ ! -x "$PYTHON" ]; then
-	python3 -m venv .venv
+	if ! python3 -m venv .venv; then
+		rm -rf .venv
+		die "Python could not create its environment. Run 'sudo apt install python3-venv', then 'make install' again."
+	fi
 	info "Created the Python environment in .venv"
 fi
 REQUIREMENTS_SUM="$(sha256sum requirements.txt | cut -d' ' -f1)"
@@ -153,11 +213,14 @@ fi
 # ngrok is downloaded by pyngrok on first use; fetch it now so the first start does not have to.
 if [ "$ONLINE" -eq 1 ]; then
 	"$PYTHON" - <<'EOF' || true
+import contextlib
+import io
 import os
 from pyngrok import conf, installer
 path = conf.get_default().ngrok_path
 if not os.path.exists(path):
-	installer.install_ngrok(path)
+	with contextlib.redirect_stdout(io.StringIO()):  # hide the percent-by-percent progress
+		installer.install_ngrok(path)
 	print("    Downloaded the ngrok program.")
 EOF
 fi
@@ -241,7 +304,15 @@ step "Starting StarStream"
 # ---------------------------------------------------------------------------
 if [ -x "$PYTHON" ]; then
 	sudo systemctl restart "${SERVICES[@]}"
-	sleep 4
+	# Let the dashboard come up and the tunnel reconnect, so the check below sees the settled state.
+	for _ in $(seq 1 15); do
+		sleep 3
+		TUNNEL_STATE="$("$PYTHON" -c 'import settings, status; print(settings.read_json(status.TUNNEL_FILE, {}).get("status", ""))' 2>/dev/null || true)"
+		case "$TUNNEL_STATE" in
+			""|waiting|stopped) ;;
+			*) break ;;
+		esac
+	done
 	"$PYTHON" scripts/doctor.py || true
 else
 	warn "StarStream was not started because the Python environment is missing."
