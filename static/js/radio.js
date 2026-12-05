@@ -205,7 +205,7 @@
 					h("div", { class: "title truncate" }, profile.name),
 					h("div", { class: "sub truncate" }, describe(profile)),
 					h("div", { class: "sub truncate" }, `${SCHEDULES[profile.schedule]} · priority ${profile.priority}` + (profile.schedule !== "manual" ? ` · above ${profile.min_elevation}°` : "")),
-					unavailable ? h("div", { class: "sub", style: "color:var(--warn)" }, "SatDump is not installed") : null),
+					unavailable ? h("div", { class: "sub", style: "color:var(--warn)" }, "SatDump cannot be used on this system") : null),
 				h("button", { class: "btn btn-small btn-icon", type: "button", "aria-label": "Edit " + profile.name, onclick: () => editProfile(profile) }, icon("edit", "icon-sm")));
 		})));
 	}
@@ -319,7 +319,7 @@
 					control("min_elevation", state.fields.min_elevation, profile.min_elevation),
 					control("max_duration_s", state.fields.max_duration_s, profile.max_duration_s)),
 				control("enabled", state.fields.enabled, profile.enabled),
-				profile.type === "lrpt" && !state.tools.satdump ? notice("warn", "SatDump is not installed on this system, so this profile cannot record yet. `make install` sets it up on the Raspberry Pi.") : null,
+				profile.type === "lrpt" && !state.tools.satdump ? notice("warn", state.tools.satdump_note || "SatDump is not available on this system, so this profile cannot record yet.") : null,
 				profile.type === "sstv" ? notice("info", "During an SSTV event the frequency and mode come from the event announcement; the frequency above is used for manual recordings.") : null,
 				h("details", { style: "margin-top:14px" }, h("summary", { style: "cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center" }, "Advanced settings"),
 					h("div", { class: "fields", style: "margin-top:8px" }, advanced.map((name) => control(name, state.fields[name], profile[name])))),

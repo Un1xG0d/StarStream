@@ -320,3 +320,30 @@ def test_satdump_command_for_meteor():
 	assert command[:4] == ["satdump", "live", "meteor_m2-x_lrpt", "/tmp/out"]
 	assert command[command.index("--frequency") + 1] == "137900000" and command[command.index("--timeout") + 1] == "720"
 	assert "--source" in command and command[command.index("--source") + 1] == "rtlsdr"
+
+def satdump_stand_in(tmp_path, script):
+	"""Point StarStream at a small program that behaves like SatDump would in one situation."""
+	program = tmp_path / "satdump"
+	program.write_text("#!/bin/sh\n" + script + "\n")
+	program.chmod(0o755)
+	settings.write_json(settings.SETTINGS_FILE, {"weather": {"satdump_path": str(program)}})
+	return program
+
+def test_satdump_that_cannot_start_is_reported_not_scheduled(tmp_path, stations_catalog, station):
+	"""Found on the Pi: a SatDump package built for a newer system installs, then fails as soon as it is started."""
+	satdump_stand_in(tmp_path, 'echo "satdump: error while loading shared libraries: libvolk.so.2.5: cannot open shared object file" >&2; exit 127')
+	problem = settings.satdump_problem()
+	assert "cannot start on this system" in problem and "Raspberry Pi OS 12" in problem
+	settings.save_profile(dict(settings.get_profile("meteor-m2-4"), enabled=True, satellite_norad=25544, satellite_name="ISS (ZARYA)"), "meteor-m2-4")
+	warnings = []
+	jobs = tracker.Scheduler(station)._candidates(FIXTURE_NOW, LOCATION, warnings)
+	assert not [job for job in jobs if job["type"] == "lrpt"]            # no passes are booked for it
+	assert any("cannot start on this system" in warning for warning in warnings)  # and the dashboard says why
+
+def test_satdump_that_starts_is_accepted(tmp_path):
+	satdump_stand_in(tmp_path, 'echo "Usage : satdump [pipeline_id] [input_level] [input_file] [output_file_or_directory]"; exit 1')
+	assert settings.satdump_problem() == ""
+
+def test_missing_satdump_is_reported_as_not_installed():
+	settings.write_json(settings.SETTINGS_FILE, {"weather": {"satdump_path": "satdump-that-is-not-installed"}})
+	assert "not installed" in settings.satdump_problem()

@@ -24,7 +24,7 @@
 		const passData = norads.length ? await api("GET", "/api/passes?norad=" + norads.join(",")) : await api("GET", "/api/passes");
 		const alerts = [];
 		if (!profileData.tools.satdump) {
-			alerts.push(notice("warn", "SatDump is not installed on this system, so new weather images cannot be received. On the Raspberry Pi, `make install` sets it up."));
+			alerts.push(notice("warn", profileData.tools.satdump_note || "SatDump is not available on this system, so new weather images cannot be received."));
 		} else if (!profiles.some((profile) => profile.enabled)) {
 			alerts.push(notice("info", "No weather profile is switched on. Switch one on under Radio to receive images automatically."));
 		}

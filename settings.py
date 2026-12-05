@@ -366,9 +366,44 @@ def profile_defaults(profile_type="voice"):
 		profile.update(frequency_mhz=137.9, min_elevation=20)
 	return profile
 
+_satdump_check = {"key": None, "problem": ""}
+
+def satdump_problem():
+	"""
+	Why SatDump (the weather-image decoder) cannot be used, or "" when it can.
+
+	Being installed is not enough: a package built for a newer system installs without
+	complaint and then fails to start. So the program is started once, without arguments,
+	which makes it print its usage and leave. The answer is remembered until the file changes.
+	"""
+	import subprocess
+	program = shutil.which(load_settings()["weather"]["satdump_path"])
+	if not program:
+		return "SatDump is not installed, so weather images cannot be received. Run `make install` on the Raspberry Pi."
+	try:
+		details = os.stat(program)
+		key = (program, details.st_mtime, details.st_size)
+	except OSError:
+		key = (program, None, None)
+	if _satdump_check["key"] == key:
+		return _satdump_check["problem"]
+	problem = ""
+	try:
+		result = subprocess.run([program], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+		output = (result.stderr or "") + (result.stdout or "")
+		if result.returncode in (126, 127) or "error while loading shared libraries" in output or "not found (required by" in output:
+			problem = ("SatDump is installed but cannot start on this system (it was built for a newer one), so weather images cannot be received. "
+				"It needs Raspberry Pi OS 12 (bookworm) or newer.")
+	except subprocess.TimeoutExpired:
+		pass  # it started and kept running, so it can run
+	except OSError as error:
+		problem = f"SatDump is installed but cannot start ({error.strerror or error}), so weather images cannot be received."
+	_satdump_check.update(key=key, problem=problem)
+	return problem
+
 def _seed_profiles():
 	"""Starting profiles. The ISS voice profile mirrors the original tracker_iss.py settings."""
-	satdump_ready = shutil.which(load_settings()["weather"]["satdump_path"]) is not None
+	satdump_ready = not satdump_problem()
 	seeds = [
 		dict(id="iss-voice", type="voice", name="ISS voice repeater", enabled=True, priority=5,
 			satellite_norad=25544, satellite_name="ISS (ZARYA)", frequency_mhz=437.8,

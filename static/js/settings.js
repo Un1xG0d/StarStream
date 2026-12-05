@@ -223,7 +223,7 @@
 				["Programs", h("span", { class: "row-wrap", style: "justify-content:flex-end" }, Object.entries(toolNames).map(([key, name]) => badge(name, tools[key] ? "good" : (key === "noaa_apt" ? "" : "warn"))))],
 			]),
 			Object.entries(toolNames).some(([key]) => !tools[key] && key !== "noaa_apt")
-				? h("p", { class: "small muted", style: "margin-top:8px" }, "Programs shown in yellow are not installed. On the Raspberry Pi, ", h("code", {}, "make install"), " adds them and ", h("code", {}, "make doctor"), " checks the whole setup.") : null);
+				? h("p", { class: "small muted", style: "margin-top:8px" }, "Programs shown in yellow are missing or cannot start. On the Raspberry Pi, ", h("code", {}, "make install"), " adds them and ", h("code", {}, "make doctor"), " checks the whole setup.") : null);
 
 		replace(document.getElementById("about-version"),
 			status.version.commit ? [h("dt", {}, "Version"), h("dd", {}, `${status.version.commit} (${status.version.date})`)] : null);

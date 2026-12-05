@@ -16,7 +16,6 @@ the status panel talk to the same object that controls the receiver.
 import fcntl
 import os
 import queue
-import shutil
 import threading
 import time
 
@@ -185,14 +184,14 @@ class Scheduler:
 		import events
 		config = settings.load_settings()
 		horizon = now + config["tracking"]["lookahead_hours"] * 3600
-		satdump_ready = shutil.which(config["weather"]["satdump_path"]) is not None
+		satdump_problem = settings.satdump_problem()
 		candidates = []
 		for profile in settings.load_profiles():
 			if not profile["enabled"] or profile["schedule"] == "manual" or not profile["satellite_norad"]:
 				continue
 			name = profile["satellite_name"] or f"NORAD {profile['satellite_norad']}"
-			if profile["type"] == "lrpt" and not satdump_ready:
-				warnings.append(f"{profile['name']}: SatDump is not installed, so this profile cannot record.")
+			if profile["type"] == "lrpt" and satdump_problem:
+				warnings.append(f"{profile['name']} cannot record. {satdump_problem}")
 				continue
 			satellite = catalog.skyfield_satellite(profile["satellite_norad"])
 			if satellite is None:

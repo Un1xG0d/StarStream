@@ -68,6 +68,7 @@ def fresh_data():
 	catalog.load_catalog.cache_clear()
 	catalog._skyfield.clear()
 	status._cache.clear()
+	settings._satdump_check.update(key=None, problem="")
 	yield
 
 @pytest.fixture
