@@ -4,7 +4,7 @@ StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS receiver into
 
 <p align="center">
   <img src="static/img/screenshot_computer.png" alt="The StarStream dashboard on a computer" width="70%">
-  <img src="static/img/screenshot_phone.png" alt="The StarStream dashboard on a phone" width="30%">
+  <img src="static/img/screenshot_phone.png" alt="The StarStream dashboard on a phone" width="25%">
   <br>
   <img src="static/img/picture_device.png" alt="The StarStream device assembly">
 </p>
