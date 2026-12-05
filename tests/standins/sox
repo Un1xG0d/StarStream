@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Stand-in for sox, used only by the tests.
+
+It understands the three conversions StarStream asks for:
+
+    sox -t raw -r RATE -e signed -b 16 -c 1 in.raw out.wav    raw samples -> WAV
+    sox in.wav -C 1 out.mp3                                   WAV -> MP3
+    sox in.mp3 out.wav                                        MP3 -> WAV
+
+The "MP3" it writes is the WAV data under another name. That is enough to test
+that StarStream runs the right steps in the right order; the real sox does the
+real encoding on the Raspberry Pi.
+"""
+import shutil
+import sys
+import wave
+
+arguments = sys.argv[1:]
+if "-t" in arguments and arguments[arguments.index("-t") + 1] == "raw" and arguments[-1].endswith(".wav"):
+	rate = int(arguments[arguments.index("-r") + 1])
+	with open(arguments[-2], "rb") as source, wave.open(arguments[-1], "wb") as target:
+		target.setnchannels(1)
+		target.setsampwidth(2)
+		target.setframerate(rate)
+		target.writeframes(source.read())
+elif arguments[-1].endswith((".mp3", ".wav")):
+	shutil.copyfile(arguments[0], arguments[-1])
+else:
+	sys.stderr.write("stand-in sox: unsupported arguments: " + " ".join(arguments) + "\n")
+	sys.exit(2)
