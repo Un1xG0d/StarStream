@@ -28,9 +28,10 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 DATA_DIR = os.environ.get("STARSTREAM_DATA_DIR") or os.path.join(BASE_DIR, "data")
 CACHE_DIR = os.path.join(DATA_DIR, "cache")
 LOG_DIR = os.environ.get("STARSTREAM_LOG_DIR") or os.path.join(BASE_DIR, "logs")
+MEDIA_DIR = os.environ.get("STARSTREAM_MEDIA_DIR") or os.path.join(BASE_DIR, "media")
 STATIC_DIR = os.path.join(BASE_DIR, "static")
-RECORDINGS_DIR = os.environ.get("STARSTREAM_RECORDINGS_DIR") or os.path.join(STATIC_DIR, "recordings")
-IMAGES_DIR = os.environ.get("STARSTREAM_IMAGES_DIR") or os.path.join(STATIC_DIR, "images")
+RECORDINGS_DIR = os.environ.get("STARSTREAM_RECORDINGS_DIR") or os.path.join(MEDIA_DIR, "recordings")
+IMAGES_DIR = os.environ.get("STARSTREAM_IMAGES_DIR") or os.path.join(MEDIA_DIR, "images")
 
 # Short-lived state shared between the three services (tunnel address, notification bookkeeping).
 # Each file records the boot it was written in, so leftovers from before a reboot are ignored.
@@ -48,7 +49,7 @@ MAX_LOG_BYTES = 1024 * 1024
 _lock = threading.RLock()
 
 def ensure_dirs():
-	for path in (DATA_DIR, CACHE_DIR, RUNTIME_DIR, LOG_DIR, RECORDINGS_DIR, IMAGES_DIR):
+	for path in (DATA_DIR, CACHE_DIR, RUNTIME_DIR, LOG_DIR, MEDIA_DIR, RECORDINGS_DIR, IMAGES_DIR):
 		os.makedirs(path, exist_ok=True)
 	for path in (OUTPUT_LOG, RECORDINGS_LOG):
 		if not os.path.isfile(path):

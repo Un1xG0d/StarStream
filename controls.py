@@ -24,7 +24,8 @@ import settings
 RTL_FM = os.environ.get("STARSTREAM_RTL_FM", "rtl_fm")
 SOX = os.environ.get("STARSTREAM_SOX", "sox")
 MULTIMON = os.environ.get("STARSTREAM_MULTIMON", "multimon-ng")
-NOAA_APT = os.path.join(settings.BASE_DIR, "decoder", "noaa-apt")
+# Optional: only needed to re-decode historical NOAA APT recordings (those satellites are retired).
+NOAA_APT = os.environ.get("STARSTREAM_NOAA_APT") or shutil.which("noaa-apt") or "/usr/local/bin/noaa-apt"
 
 CAPTURE_LOG_DIR = os.path.join(settings.LOG_DIR, "captures")
 PID_FILE = os.path.join(settings.DATA_DIR, "capture.pid")
@@ -576,6 +577,7 @@ def heard_segments(wav_path):
 	None when the recording cannot be judged (its sample rate is too low to contain 10 kHz).
 	"""
 	import wave
+
 	import numpy
 	try:
 		handle = wave.open(wav_path, "rb")
@@ -629,6 +631,7 @@ def heard_segments(wav_path):
 def write_excerpt(wav_path, segments, excerpt_path):
 	"""Write only the given (start, end) parts of a recording to a new, smaller WAV file. Returns its length in seconds."""
 	import wave
+
 	import numpy
 	with wave.open(wav_path, "rb") as source:
 		rate, channels = source.getframerate(), source.getnchannels()
@@ -699,15 +702,15 @@ def decode_packets(recording_id, wav_path):
 	return packets
 
 def decode_apt(record, wav_path):
-	"""Decode a NOAA APT recording with the bundled noaa-apt decoder (historical recordings only)."""
+	"""Decode a NOAA APT recording with noaa-apt (historical recordings only)."""
 	if not os.path.isfile(NOAA_APT):
-		raise ProcessingError("The noaa-apt decoder is not installed (decoder/noaa-apt).")
+		raise ProcessingError("The noaa-apt decoder is not installed. Run `make install` on a station that has old NOAA recordings.")
 	image = os.path.join(settings.IMAGES_DIR, record["id"] + ".png")
 	command = [NOAA_APT, wav_path, "-o", image, "--rotate", "yes"]
 	satellite = (record.get("satellite") or "").lower().replace(" ", "_")
 	if satellite.startswith("noaa_"):
 		command += ["--sat", satellite]
-	_run(command, record["id"], cwd=os.path.dirname(NOAA_APT))
+	_run(command, record["id"])
 	return "images/" + record["id"] + ".png"
 
 def collect_lrpt_products(recording_id):

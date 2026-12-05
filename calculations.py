@@ -1,7 +1,8 @@
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from skyfield.api import EarthSatellite, load, wgs84
+
 
 def earth_radius_in_meters(latitude_radians):
 	# latitudeRadians is geodetic, i.e. that reported by GPS.
@@ -28,7 +29,7 @@ def geocentric_latitude(lat):
 def location_to_point(c):
 	d = {}
 	# Convert (lat, lon, elv) to (x, y, z).
-	lat = c["lat"] * math.pi / 180.0 
+	lat = c["lat"] * math.pi / 180.0
 	lon = c["lon"] * math.pi / 180.0
 	radius = earth_radius_in_meters(lat)
 	geo_centric_lat   = geocentric_latitude(lat)
@@ -90,7 +91,7 @@ def rotate_globe (b, a, bradius, aradius):
 	d["y"] =  brp["y"]
 	d["z"] = (brp["x"] * asin) + (brp["z"] * acos)
 	d["radius"] = bradius
-	return d 
+	return d
 
 def normalize_vector_diff(b, a):
 	d = {}
@@ -100,7 +101,7 @@ def normalize_vector_diff(b, a):
 	dz = b["z"] - a["z"]
 	dist2 = dx*dx + dy*dy + dz*dz
 	if (dist2 == 0):
-		return 
+		return
 	dist = math.sqrt(dist2)
 	d["x"] = dx/dist
 	d["y"] = dy/dist

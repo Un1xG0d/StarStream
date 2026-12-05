@@ -12,10 +12,10 @@ import json
 import os
 import shutil
 import socket
-import tempfile
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -188,7 +188,7 @@ def check_configuration(settings):
 	report("ok" if "NGROK_AUTHTOKEN" in set_keys else "warn", "Remote access is configured" if "NGROK_AUTHTOKEN" in set_keys else "Remote access is not configured (NGROK_AUTHTOKEN)")
 	report("ok", "Speech-to-text is configured" if "OPENAI_API_KEY" in set_keys else "Speech-to-text is off (optional; OPENAI_API_KEY)")
 	report("ok" if settings.password_is_set() else "fail", "A dashboard password is set" if settings.password_is_set() else "No dashboard password is set", "Run `make configure`.")
-	for path, label in [(settings.DATA_DIR, "data"), (settings.LOG_DIR, "logs"), (settings.RECORDINGS_DIR, "recordings"), (settings.IMAGES_DIR, "images")]:
+	for path, label in [(settings.DATA_DIR, "data"), (settings.LOG_DIR, "logs"), (settings.RECORDINGS_DIR, "media/recordings"), (settings.IMAGES_DIR, "media/images")]:
 		writable = os.path.isdir(path) and os.access(path, os.W_OK)
 		if not writable:
 			report("fail", f"The {label} folder is missing or not writable: {path}", "Run `make install`. If files there belong to root, run `sudo chown -R $USER .` in the StarStream folder.")

@@ -56,7 +56,7 @@ Three features need an account elsewhere. All are optional; StarStream works wit
 
 `N2YO_API_KEY` from earlier installations is no longer used; you can leave it in place.
 
-## Everyday commands
+## Common commands
 
 Run these in the StarStream folder on the Pi.
 
@@ -69,6 +69,7 @@ Run these in the StarStream folder on the Pi.
 | `make configure` | Change the dashboard password or station name |
 | `make update` | Get the latest version and apply it |
 | `make stop` / `make start` | Stop or start the services |
+| `make lint` | Check Python style with Ruff (development) |
 
 ## Using it
 
@@ -121,9 +122,9 @@ Where things are kept:
 | `data/` | Settings, recording profiles, password hash, cached satellite and event data |
 | `logs/recordings.json` | Recording history |
 | `logs/output.log` | Activity log (also under Settings > System) |
-| `static/recordings/`, `static/images/` | Audio and images |
+| `media/recordings/`, `media/images/` | Audio and images |
 
-To back up a station, copy `.env`, `data/`, `logs/` and those two media folders.
+To back up a station, copy `.env`, `data/`, `logs/` and `media/`.
 
 ## Troubleshooting
 
@@ -149,6 +150,7 @@ StarStream runs on a Mac or Linux computer without a receiver or GPS; the dashbo
 ```
 make dev      # run the dashboard at http://localhost:8000
 make test     # run the automated tests
+make lint     # check Python style with Ruff
 ```
 
 The tests use saved copies of satellite data and ARISS announcements and stand-in programs for the receiver, so they need no hardware and no internet connection. `STARSTREAM_PORT` and `STARSTREAM_DATA_DIR` (see `settings.py`) let a development copy run next to a real one.

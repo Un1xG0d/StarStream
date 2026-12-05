@@ -4,12 +4,12 @@ import random
 import time
 
 import pytest
+from conftest import FIXTURE_NOW, LOCATION, FakeStation
 
 import controls
 import events
 import settings
 import tracker
-from conftest import FIXTURE_NOW, LOCATION, FakeStation
 
 GAP = tracker.SDR_RELEASE_GAP_SECONDS
 

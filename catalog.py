@@ -199,7 +199,6 @@ def _load_catalog():
 		if _memory["key"] == key:
 			return _memory
 		satellites, by_norad = [], {}
-		now = time.time()
 		for name in names:
 			data = settings.read_json(_group_file(name))
 			if not isinstance(data, dict):

@@ -6,6 +6,7 @@ import pytest
 
 import settings
 
+
 def errors_of(call, *arguments, **keywords):
 	with pytest.raises(settings.ValidationError) as caught:
 		call(*arguments, **keywords)

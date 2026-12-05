@@ -4,15 +4,15 @@ import re
 import subprocess
 
 import pytest
+from conftest import ROOT
 
 import mailer
 import notify
 import settings
 import tunnel
-from conftest import ROOT
 
 SOURCE_SUFFIXES = (".py", ".html", ".js", ".css", ".sh", ".service", ".md", ".txt", ".example")
-SKIPPED_FOLDERS = {".git", ".venv", "__pycache__", "vendor", "data", "logs", "recordings", "images", "fixtures", ".pytest_cache", "decoder", "node_modules"}
+SKIPPED_FOLDERS = {".git", ".venv", "__pycache__", "vendor", "data", "logs", "media", "recordings", "images", "fixtures", ".pytest_cache", "node_modules"}
 
 def project_files():
 	for folder, folders, files in os.walk(ROOT):
@@ -47,7 +47,7 @@ def test_installer_is_valid_and_careful():
 	assert "set -euo pipefail" in text
 	assert "if [ ! -f .env ]" in text                       # an existing .env is never replaced
 	assert "chmod 600 .env" in text
-	assert not re.search(r"rm -rf? +(data|logs|static)", text)  # user data is never deleted
+	assert not re.search(r"rm -rf? +(data|logs|media|static)\b", text)  # user data is never deleted
 	assert "crontab.starstream-backup" in text              # the old cron line is backed up before removal
 
 def test_env_example_has_no_values_and_env_is_ignored():
@@ -55,7 +55,7 @@ def test_env_example_has_no_values_and_env_is_ignored():
 		if line and not line.startswith("#"):
 			key, _, value = line.partition("=")
 			assert value == "", f"{key} has a value in .env.example"
-	ignored = read(os.path.join(ROOT, ".gitignore")).split()
+	ignored = {line.strip() for line in read(os.path.join(ROOT, ".gitignore")).splitlines() if line.strip() and not line.strip().startswith("#")}
 	assert ".env" in ignored and "data/" in ignored
 	for key in ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "NGROK_AUTHTOKEN", "OPENAI_API_KEY", "N2YO_API_KEY"):
 		assert key in read(os.path.join(ROOT, ".env.example"))

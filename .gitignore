@@ -1,6 +1,14 @@
+# --- Python ---
 __pycache__/
-**/.DS_Store
-.env
 .venv/
 .pytest_cache/
+.ruff_cache/
+
+# --- Secrets and local config ---
+.env
+
+# --- Runtime data (created on the Pi / during development) ---
 data/
+
+# --- OS / editor junk ---
+**/.DS_Store

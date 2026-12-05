@@ -2,8 +2,9 @@ import os
 import smtplib
 import socket
 from datetime import datetime
-from dotenv import load_dotenv
 from email.mime.text import MIMEText
+
+from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 

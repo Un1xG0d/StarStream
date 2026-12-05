@@ -7,10 +7,11 @@ import calendar
 import os
 
 import pytest
+from conftest import FIXTURES
 
 import events
 import settings
-from conftest import FIXTURES
+
 
 def utc(year, month, day, hour=0, minute=0):
 	return calendar.timegm((year, month, day, hour, minute, 0))
@@ -61,7 +62,8 @@ def test_incomplete_announcements_are_listed_but_never_recorded(merged):
 def test_only_receive_frequencies_are_accepted():
 	"""The ISS uplink (145.990 MHz) and anything outside the amateur satellite bands is ignored."""
 	text = "The SSTV event begins January 5, 2027 at 10:00 UTC and ends January 8 at 18:00 UTC in PD 120."
-	parse = lambda body: events.parse_announcement("SSTV test", body, utc(2027, 1, 2), "https://www.ariss.org/", "ARISS")
+	def parse(body):
+		return events.parse_announcement("SSTV test", body, utc(2027, 1, 2), "https://www.ariss.org/", "ARISS")
 	assert parse(text + " Downlink on 145.800 MHz.")["frequency_mhz"] == 145.8
 	assert parse(text + " Listen on 437.550 MHz.")["frequency_mhz"] == 437.55
 	assert parse(text + " Tune to 137.100 MHz.")["frequency_mhz"] is None

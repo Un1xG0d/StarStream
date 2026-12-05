@@ -1,0 +1,24 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 160
+extend-exclude = [".venv", "static/vendor"]
+
+[tool.ruff.lint]
+# Keep the first pass light: catch real mistakes without rewriting the whole tree.
+select = ["E", "F", "W", "I"]
+ignore = [
+	"E501",  # line length is handled by line-length above; many existing lines are long on purpose
+	"W191",  # tabs are the project indent style
+]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+	"calculations", "catalog", "controls", "events", "mailer", "notify",
+	"settings", "sstv", "station", "status", "tracker", "tunnel", "web",
+]
+
+[tool.ruff.format]
+indent-style = "tab"
+quote-style = "double"
+skip-magic-trailing-comma = false
+line-ending = "lf"

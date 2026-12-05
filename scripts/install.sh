@@ -173,15 +173,27 @@ fi
 
 # The original StarStream used noaa-apt for the NOAA satellites. They are retired, so it is
 # only needed to decode old recordings again and is installed only where it was used before.
-if [ ! -x decoder/noaa-apt ] && [ "$ARCH" = "arm64" ] && [ "$ONLINE" -eq 1 ] && grep -Eq '"image": *"[^"]' logs/recordings.json 2>/dev/null; then
+if [ ! -x /usr/local/bin/noaa-apt ] && [ "$ARCH" = "arm64" ] && [ "$ONLINE" -eq 1 ] && grep -Eq '"image": *"[^"]' logs/recordings.json 2>/dev/null; then
 	info "Installing noaa-apt so existing NOAA recordings can be decoded again."
-	ZIP="$(mktemp --suffix=.zip)"
-	if curl -fL --retry 3 -o "$ZIP" "$NOAA_APT_URL" && unzip -qo "$ZIP" -d decoder/; then
-		chmod +x decoder/noaa-apt 2>/dev/null || true
+	TMP="$(mktemp -d)"
+	ZIP="$TMP/noaa-apt.zip"
+	if curl -fL --retry 3 -o "$ZIP" "$NOAA_APT_URL" && unzip -qo "$ZIP" -d "$TMP"; then
+		BIN="$(find "$TMP" -type f -name noaa-apt | head -n 1)"
+		if [ -n "$BIN" ]; then
+			sudo install -m 755 "$BIN" /usr/local/bin/noaa-apt
+			info "Installed noaa-apt to /usr/local/bin."
+		else
+			warn "noaa-apt could not be found in the download. Old NOAA recordings stay viewable but cannot be decoded again."
+		fi
 	else
 		warn "noaa-apt could not be downloaded. Old NOAA recordings stay viewable but cannot be decoded again."
 	fi
-	rm -f "$ZIP"
+	rm -rf "$TMP"
+fi
+# The old project-local binary is no longer used.
+if [ -e decoder ]; then
+	rm -rf decoder
+	info "Removed the old decoder/ folder (noaa-apt now lives in /usr/local/bin)."
 fi
 
 # ---------------------------------------------------------------------------
@@ -228,8 +240,26 @@ fi
 # ---------------------------------------------------------------------------
 step "Preparing folders and configuration"
 # ---------------------------------------------------------------------------
-mkdir -p data logs static/recordings static/images
+mkdir -p data logs media/recordings media/images
 chmod 700 data
+# One-time move from the old static/ locations (pre-media/ layout).
+for kind in recordings images; do
+	if [ -d "static/$kind" ]; then
+		moved=0
+		for path in "static/$kind"/* "static/$kind"/.[!.]*; do
+			[ -e "$path" ] || continue
+			base="$(basename "$path")"
+			[ "$base" = ".gitignore" ] && continue
+			[ "$base" = ".DS_Store" ] && continue
+			mv "$path" "media/$kind/"
+			moved=1
+		done
+		if [ "$moved" -eq 1 ]; then
+			info "Moved captures from static/$kind to media/$kind."
+		fi
+		rmdir "static/$kind" 2>/dev/null || true
+	fi
+done
 if [ ! -f .env ]; then
 	cp .env.example .env
 	info "Created .env from .env.example. Add your tokens there (all optional)."

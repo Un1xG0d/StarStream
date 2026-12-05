@@ -1,3 +1,4 @@
 -r requirements.txt
-pytest
-PySSTV
+pytest==9.2.0
+PySSTV==0.5.10
+ruff==0.17.6

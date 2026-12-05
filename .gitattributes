@@ -1,1 +1,3 @@
-static/** linguist-vendored=true
+# Treat third-party front-end libraries as vendored so they do not dominate
+# GitHub's language stats. First-party CSS/JS/images under static/ stay counted.
+static/vendor/** linguist-vendored=true

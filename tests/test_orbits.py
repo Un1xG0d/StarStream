@@ -6,11 +6,12 @@ import shutil
 import subprocess
 
 import pytest
+from conftest import FIXTURE_NOW, FIXTURES, LOCATION, ROOT
 
 import calculations
 import catalog
 import settings
-from conftest import FIXTURE_NOW, FIXTURES, LOCATION, ROOT
+
 
 def test_celestrak_csv_is_parsed(stations_catalog):
 	names = [record["OBJECT_NAME"] for record in stations_catalog]

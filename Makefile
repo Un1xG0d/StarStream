@@ -7,7 +7,7 @@ SERVICES := starstream starstream-tunnel starstream-notify
 PYTHON := .venv/bin/python
 
 .DEFAULT_GOAL := help
-.PHONY: help install configure start stop restart status logs update doctor test dev
+.PHONY: help install configure start stop restart status logs update doctor test lint dev
 
 help:
 	@echo "StarStream"
@@ -24,6 +24,7 @@ help:
 	@echo ""
 	@echo "  make dev         Run the dashboard on this computer (development)"
 	@echo "  make test        Run the automated tests (development)"
+	@echo "  make lint        Check Python style with Ruff (development)"
 
 install:
 	@bash scripts/install.sh
@@ -62,6 +63,10 @@ dev: $(PYTHON)
 test: $(PYTHON)
 	@$(PYTHON) -c "import pytest" 2>/dev/null || $(PYTHON) -m pip install -r requirements-dev.txt
 	$(PYTHON) -m pytest tests
+
+lint: $(PYTHON)
+	@$(PYTHON) -m ruff --version >/dev/null 2>&1 || $(PYTHON) -m pip install -r requirements-dev.txt
+	$(PYTHON) -m ruff check .
 
 $(PYTHON):
 	python3 -m venv .venv

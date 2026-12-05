@@ -265,7 +265,8 @@ class Scheduler:
 			self._done_windows = [window for window in self._done_windows if window[3] > now - 3600]
 			usable = []
 			for job in candidates:
-				same = lambda other: other["profile_id"] == job["profile_id"] and other["norad"] == job["norad"]
+				def same(other, job=job):
+					return other["profile_id"] == job["profile_id"] and other["norad"] == job["norad"]
 				if any(same(other) and overlaps(job["aos"], job["los"], other["aos"], other["los"]) for other in fixed if "aos" in other):
 					continue
 				if any(window[0] == job["profile_id"] and window[1] == job["norad"] and overlaps(job["aos"], job["los"], window[2], window[3]) for window in self._done_windows):

@@ -4,11 +4,11 @@ import os
 import re
 
 import pytest
+from conftest import FIXTURE_NOW, PASSWORD
 
 import controls
 import settings
 import web
-from conftest import FIXTURE_NOW, PASSWORD
 
 REMOTE = {"REMOTE_ADDR": "8.8.8.8"}           # a browser somewhere on the internet
 TUNNEL = {"X-Forwarded-For": "8.8.8.8", "X-Forwarded-Proto": "https"}  # the same, arriving through ngrok (which connects from this machine)

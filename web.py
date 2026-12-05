@@ -15,7 +15,6 @@ import os
 import secrets
 import shutil
 import signal
-import sys
 import threading
 import time
 from datetime import timedelta
@@ -369,7 +368,7 @@ def logout():
 _gzip_cache = {}
 
 def media_root(filename):
-	"""Recordings and images can live outside the static folder (STARSTREAM_RECORDINGS_DIR / _IMAGES_DIR)."""
+	"""Map /static/recordings and /static/images URLs onto media/ (or STARSTREAM_*_DIR overrides)."""
 	folder, _, rest = filename.partition("/")
 	if folder == "recordings":
 		return settings.RECORDINGS_DIR, rest
@@ -431,7 +430,7 @@ def tools():
 		"multimon_ng": shutil.which(controls.MULTIMON) is not None,
 		"satdump": not settings.satdump_problem(),
 		"satdump_note": settings.satdump_problem(),  # why not, in words, for the pages to show
-		"noaa_apt": os.path.isfile(controls.NOAA_APT),
+		"noaa_apt": bool(controls.NOAA_APT) and os.path.isfile(controls.NOAA_APT),
 	}
 
 def build_status():
