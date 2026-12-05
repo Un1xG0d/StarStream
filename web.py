@@ -101,9 +101,26 @@ def refresh_secret_key():
 		app.secret_key = settings.secret_key()  # creates the key on first use
 		_secret["mtime"] = os.path.getmtime(settings.AUTH_FILE)
 
+# How the web server treats the "X-Forwarded-..." headers that ngrok adds to every request it
+# passes on. Only a connection from this machine (where the ngrok program runs) may supply them;
+# from anyone else they are thrown away, so a visitor cannot pretend to be somewhere else.
+# For a tunnel request the server then reports the real visitor's address instead of 127.0.0.1.
+SERVER_OPTIONS = {
+	"trusted_proxy": "127.0.0.1",
+	"trusted_proxy_count": 1,
+	"trusted_proxy_headers": {"x-forwarded-for", "x-forwarded-proto"},
+	"clear_untrusted_proxy_headers": True,
+}
+NGROK_HOSTS = (".ngrok-free.app", ".ngrok-free.dev", ".ngrok.app", ".ngrok.dev", ".ngrok.io")
+
 def client_is_local():
 	"""True for a browser on the local network talking to StarStream directly (not through the tunnel)."""
 	if any(header in request.headers for header in ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "X-Real-Ip")):
+		return False
+	# A second, independent check: a request addressed to the tunnel's public name is not local.
+	host = request.host.split(":")[0].lower()
+	reserved = os.getenv("NGROK_DOMAIN", "").strip().lower()
+	if host.endswith(NGROK_HOSTS) or (reserved and host == reserved):
 		return False
 	try:
 		address = ipaddress.ip_address(request.remote_addr or "")
@@ -114,8 +131,8 @@ def client_is_local():
 	return address.is_loopback or address.is_private or address.is_link_local
 
 def client_key():
-	forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-	return forwarded or request.remote_addr or "unknown"
+	"""The visitor's address, used to count failed logins. For tunnel visitors the server has already replaced 127.0.0.1 with their real address."""
+	return request.remote_addr or "unknown"
 
 def login_blocked():
 	now = time.time()
@@ -408,12 +425,12 @@ def thumbnail(filename):
 
 def tools():
 	"""Which helper programs are installed."""
-	config = settings.load_settings()
 	return {
 		"rtl_fm": shutil.which(controls.RTL_FM) is not None,
 		"sox": shutil.which(controls.SOX) is not None,
 		"multimon_ng": shutil.which(controls.MULTIMON) is not None,
-		"satdump": shutil.which(config["weather"]["satdump_path"]) is not None,
+		"satdump": not settings.satdump_problem(),
+		"satdump_note": settings.satdump_problem(),  # why not, in words, for the pages to show
 		"noaa_apt": os.path.isfile(controls.NOAA_APT),
 	}
 
@@ -615,8 +632,8 @@ def api_record_manual():
 	if profile["satellite_norad"]:
 		entry = catalog.get(profile["satellite_norad"])
 		satellite = {"norad": profile["satellite_norad"], "name": entry["name"] if entry else (profile["satellite_name"] or f"NORAD {profile['satellite_norad']}")}
-	if profile["type"] == "lrpt" and not tools()["satdump"]:
-		return jsonify(error="SatDump is not installed, so weather images cannot be received. Run `make install` on the Raspberry Pi."), 400
+	if profile["type"] == "lrpt" and settings.satdump_problem():
+		return jsonify(error=settings.satdump_problem()), 400
 	if not tools()["rtl_fm"] and profile["type"] != "lrpt":
 		return jsonify(error="rtl_fm is not installed. Run `make install` on the Raspberry Pi."), 400
 	try:
@@ -961,7 +978,7 @@ def main():
 		raise SystemExit(0)
 	signal.signal(signal.SIGTERM, shutdown)
 	try:
-		serve(app, host=HOST, port=settings.PORT, threads=8, ident="StarStream")
+		serve(app, host=HOST, port=settings.PORT, threads=8, ident="StarStream", **SERVER_OPTIONS)
 	finally:
 		# Stop the running capture cleanly so the receiver is released before the process ends.
 		scheduler.stop()

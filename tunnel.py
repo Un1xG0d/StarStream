@@ -68,10 +68,21 @@ def open_tunnel():
 	config = conf.get_default()
 	config.auth_token = os.getenv("NGROK_AUTHTOKEN")
 	config.monitor_thread = False
+	return ngrok.connect(settings.PORT, **tunnel_options(getattr(config, "config_version", "2"), os.getenv("NGROK_DOMAIN"))).public_url
+
+def tunnel_options(config_version, domain=None):
+	"""
+	The options that ask ngrok for an https-only address. Newer versions of pyngrok describe a
+	tunnel as an "endpoint" (configuration version 3), which is https unless told otherwise and
+	takes a reserved address as `url`; older ones take `bind_tls` and `domain`.
+	`domain` is the optional reserved address (NGROK_DOMAIN), so the URL never changes.
+	"""
+	if str(config_version) == "3":
+		return {"url": "https://" + domain} if domain else {}
 	options = {"bind_tls": True}
-	if os.getenv("NGROK_DOMAIN"):
-		options["domain"] = os.getenv("NGROK_DOMAIN")  # optional reserved address, so the URL never changes
-	return ngrok.connect(settings.PORT, **options).public_url
+	if domain:
+		options["domain"] = domain
+	return options
 
 def current_url():
 	"""The address of the running tunnel according to the local ngrok agent, or None if it is gone."""

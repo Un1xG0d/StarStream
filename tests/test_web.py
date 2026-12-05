@@ -100,6 +100,40 @@ def test_first_start_cannot_be_claimed_from_the_internet(client):
 		assert response.status_code == 302 and not settings.password_is_set()
 		assert client.get("/api/status", **extra).status_code == 401
 
+def test_tunnel_visitors_are_recognised_behind_the_real_web_server():
+	"""
+	Found on the Pi: the web server (waitress) removes the X-Forwarded headers unless told that
+	ngrok may send them, which made every tunnel visitor look like 127.0.0.1. This runs the
+	requests through waitress's own header handling with StarStream's settings.
+	"""
+	from waitress.proxy_headers import proxy_headers_middleware
+	from werkzeug.test import Client
+	options = web.SERVER_OPTIONS
+	wrapped = Client(proxy_headers_middleware(web.app, trusted_proxy=options["trusted_proxy"], trusted_proxy_count=options["trusted_proxy_count"],
+		trusted_proxy_headers=options["trusted_proxy_headers"], clear_untrusted=options["clear_untrusted_proxy_headers"]))
+	this_machine = {"REMOTE_ADDR": "127.0.0.1"}
+	# Through the tunnel: ngrok connects from this machine and adds the visitor's address.
+	page = wrapped.get("/login", environ_base=this_machine, headers={**TUNNEL, "Host": "abc123.ngrok-free.app"})
+	assert "has not been set up yet" in page.get_data(as_text=True) and 'action="/setup"' not in page.get_data(as_text=True)
+	# Even if the forwarded headers were missing, the tunnel's public name gives it away.
+	page = wrapped.get("/login", environ_base=this_machine, headers={"Host": "abc123.ngrok-free.app"})
+	assert 'action="/setup"' not in page.get_data(as_text=True)
+	# Directly on the Pi, and from a phone on the home network: setting up is allowed.
+	assert 'action="/setup"' in wrapped.get("/login", environ_base=this_machine).get_data(as_text=True)
+	assert 'action="/setup"' in wrapped.get("/login", environ_base={"REMOTE_ADDR": "192.168.1.20"}).get_data(as_text=True)
+	# A visitor on the internet cannot claim a home address: their own forwarded header is thrown away.
+	page = wrapped.get("/login", environ_base=REMOTE, headers={"X-Forwarded-For": "192.168.1.20"})
+	assert 'action="/setup"' not in page.get_data(as_text=True)
+	# The cookie is marked Secure when the page was reached over https through the tunnel.
+	settings.set_password(PASSWORD)
+	page = wrapped.get("/login", environ_base=this_machine, headers={**TUNNEL, "Host": "abc123.ngrok-free.app"})
+	assert "Secure" in page.headers.get("Set-Cookie", "")
+	# Failed logins are counted per real visitor, and a made-up extra address does not help.
+	for _attempt in range(web.LOGIN_ATTEMPTS):
+		token = form_token(wrapped.get("/login", environ_base=this_machine, headers=TUNNEL))
+		wrapped.post("/login", data={"password": "wrong", "csrf_token": token}, environ_base=this_machine, headers={"X-Forwarded-For": "1.2.3.4, 8.8.8.8", "X-Forwarded-Proto": "https"})
+	assert web._login_failures.get("8.8.8.8") and len(web._login_failures["8.8.8.8"]) == web.LOGIN_ATTEMPTS
+
 def test_the_password_cannot_be_set_twice(client):
 	settings.set_password(PASSWORD)
 	token = form_token(client.get("/login"))

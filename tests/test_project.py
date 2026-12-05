@@ -8,6 +8,7 @@ import pytest
 import mailer
 import notify
 import settings
+import tunnel
 from conftest import ROOT
 
 SOURCE_SUFFIXES = (".py", ".html", ".js", ".css", ".sh", ".service", ".md", ".txt", ".example")
@@ -139,3 +140,10 @@ def test_local_address_is_not_doubled(monkeypatch):
 	assert notify.local_address() == f"http://starstream.local:{settings.PORT}"
 	monkeypatch.setattr(notify.socket, "gethostname", lambda: "starstream")
 	assert notify.local_address() == f"http://starstream.local:{settings.PORT}"
+
+def test_tunnel_is_always_requested_as_https():
+	# Found on the Pi: current ngrok programs reject the older `bind_tls` wording, so both forms are kept apart.
+	assert tunnel.tunnel_options("3") == {}  # endpoints are https unless told otherwise
+	assert tunnel.tunnel_options("3", "station.example.com") == {"url": "https://station.example.com"}
+	assert tunnel.tunnel_options("2") == {"bind_tls": True}
+	assert tunnel.tunnel_options("2", "station.example.com") == {"bind_tls": True, "domain": "station.example.com"}
