@@ -166,7 +166,7 @@
 	function renderStatus(status) {
 		const station = status.station;
 		const location = station.location;
-		const fixLabels = { "3d": "GPS has a 3D fix", "2d": "GPS has a 2D fix", searching: "GPS is searching for satellites", no_device: "No GPS receiver detected", unavailable: "The GPS service (gpsd) is not reachable" };
+		const fixLabels = { "3d": "GPS has a 3D fix", "2d": "GPS has a 2D fix", cached: "GPS is using the last good fix", searching: "GPS is searching for satellites", no_device: "No GPS receiver detected", unavailable: "The GPS service (gpsd) is not reachable" };
 		replace(document.getElementById("station-now"),
 			h("div", {}, "Now using: ", h("strong", { style: "color:var(--text)" }, SS.LOCATION_SOURCES[location.source]),
 				location.lat !== null ? ` (${location.lat.toFixed(4)}, ${location.lon.toFixed(4)})` : "",

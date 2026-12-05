@@ -185,7 +185,7 @@
 			if (stationMarker) { stationMarker.remove(); stationMarker = null; }
 			return;
 		}
-		const stale = location.source !== "gps" && location.source !== "manual";
+		const stale = location.source !== "gps" && location.source !== "gps_cached" && location.source !== "manual";
 		const markerIcon = L.divIcon({ className: "", html: `<div class="station-pin${stale ? " stale" : ""}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
 		if (!stationMarker) {
 			stationMarker = L.marker([location.lat, location.lon], { icon: markerIcon, zIndexOffset: 1000, keyboard: false }).addTo(map);

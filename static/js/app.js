@@ -395,9 +395,12 @@ const SS = (() => {
 
 	function gpsSummary(station) {
 		const source = station.location.source;
+		// A fixed station only needs an occasional fix; cached is fine (not a warning).
 		if (source === "gps") return ["good", "GPS " + station.fix.toUpperCase()];
-		if (source === "manual") return [station.fix === "3d" || station.fix === "2d" ? "good" : "warn", "Manual"];
-		if (source === "gps_cached") return ["warn", "GPS cached"];
+		if (source === "gps_cached" || station.fix === "cached") return ["good", "GPS"];
+		if (source === "manual") return [station.fix === "3d" || station.fix === "2d" || station.fix === "cached" ? "good" : "warn", "Manual"];
+		if (station.fix === "searching") return ["warn", "GPS searching"];
+		if (station.fix === "no_device") return ["warn", "No GPS"];
 		return ["bad", "No location"];
 	}
 
@@ -433,7 +436,7 @@ const SS = (() => {
 			const location = station.location;
 			const system = data.system;
 			const tunnel = data.tunnel;
-			const fixLabels = { "3d": "3D fix", "2d": "2D fix", searching: "Searching for satellites", no_device: "Receiver not detected", unavailable: "gpsd not reachable" };
+			const fixLabels = { "3d": "3D fix", "2d": "2D fix", cached: "Using last good fix", searching: "Searching for satellites", no_device: "Receiver not detected", unavailable: "gpsd not reachable" };
 			replace(view.body,
 				data.warnings.map((warning) => notice("warn", warning)),
 				h("section", {}, h("h3", {}, "Location"), kv([

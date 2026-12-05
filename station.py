@@ -19,7 +19,9 @@ from gps3 import agps3
 import settings
 
 LAST_FIX_FILE = os.path.join(settings.DATA_DIR, "last_fix.json")
-FIX_FRESH_SECONDS = 30       # a fix older than this is no longer "live"
+# A fixed ground station only needs an occasional good fix. Keep calling it "live"
+# for a while after the last TPV so brief gpsd gaps do not flap the dashboard.
+FIX_FRESH_SECONDS = 30 * 60
 SAVE_INTERVAL_SECONDS = 600  # write the fix to disk at most this often (protects the SD card)
 SAVE_DISTANCE_M = 200        # ...unless the station has moved this far
 RECONNECT_SECONDS = 30
@@ -151,6 +153,11 @@ class Station:
 					self.hdop = round(data["hdop"], 1)
 			elif kind == "TPV":
 				self.mode = data.get("mode") if isinstance(data.get("mode"), int) else 0
+				# After `make restart`, gpsd often sends TPV before (or without) a DEVICES
+				# list. Treat the path on the fix as proof the receiver is attached.
+				path = data.get("device")
+				if path and path not in self.devices:
+					self.devices.append(path)
 				lat, lon = _number(data.get("lat")), _number(data.get("lon"))
 				if self.mode >= 2 and lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180:
 					altitude = _number(data.get("altMSL"))
@@ -216,12 +223,19 @@ class Station:
 		location = self.location()
 		with self._lock:
 			live = bool(self.fix and time.time() - self.fix["time"] <= FIX_FRESH_SECONDS)
-			if not self.gpsd_connected:
-				fix = "unavailable"
-			elif not self.devices:
-				fix = "no_device"
-			elif live:
+			# After restart, DEVICES may lag behind; a disk-cached fix still means the station is fine.
+			has_saved = bool(self.cached) or location["source"] in ("gps", "gps_cached")
+			has_receiver = bool(self.devices) or live or bool(self.fix) or bool(self.cached)
+			if live:
 				fix = "3d" if self.mode >= 3 else "2d"
+			elif has_saved:
+				# Keep the last good fix for a fixed station; do not flap to "searching"/no_device
+				# while gpsd reconnects or before the DEVICES sentence arrives.
+				fix = "cached"
+			elif not self.gpsd_connected:
+				fix = "unavailable"
+			elif not has_receiver:
+				fix = "no_device"
 			else:
 				fix = "searching"
 			return {
