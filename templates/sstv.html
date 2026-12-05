@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+	<h1>SSTV Events</h1>
+	<div class="actions">
+		<button class="btn btn-small btn-icon" id="sstv-refresh" type="button" aria-label="Check for announcements"><svg class="icon icon-sm"><use href="#i-refresh"/></svg></button>
+		<button class="btn btn-small" id="sstv-add" type="button"><svg class="icon icon-sm"><use href="#i-plus"/></svg>Add</button>
+	</div>
+</div>
+
+<p class="muted small">Now and then the International Space Station sends pictures by slow-scan television (SSTV). StarStream reads the announcements from ARISS, records the passes during an event, and decodes the pictures.</p>
+
+<div id="sstv-alerts"></div>
+<div id="sstv-current"><div class="card"><div class="empty">Loading…</div></div></div>
+
+<div id="sstv-images-wrap" hidden>
+	<div class="section-title">Received images</div>
+	<div id="sstv-images"></div>
+</div>
+
+<div id="sstv-past-wrap" hidden>
+	<div class="section-title">Earlier events</div>
+	<section class="card flush"><div id="sstv-past"></div></section>
+</div>
+
+<p class="muted small" id="sstv-sources" style="margin-top:16px"></p>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/media.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/sstv.js', v=asset) }}"></script>
+{% endblock %}

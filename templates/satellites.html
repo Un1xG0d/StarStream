@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+	<h1>Satellites</h1>
+	<span class="muted small" id="sat-count"></span>
+</div>
+
+<div class="field" style="margin-bottom:8px">
+	<label class="visually-hidden" for="sat-search">Search satellites</label>
+	<input id="sat-search" type="search" placeholder="Search by name or NORAD number" autocomplete="off" autocapitalize="off" spellcheck="false">
+</div>
+<div class="chips" id="sat-filters"></div>
+
+<div id="sat-alerts"></div>
+<section class="card flush" style="margin-top:6px">
+	<div id="sat-list"><div class="empty">Loading satellites…</div></div>
+</section>
+<p class="muted small center" id="sat-credit" style="margin-top:12px"></p>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/satellite/satellite.min.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/orbit.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/satellites.js', v=asset) }}"></script>
+{% endblock %}

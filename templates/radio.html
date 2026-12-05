@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+	<h1>Radio</h1>
+</div>
+
+<div id="radio-alerts"></div>
+
+<div class="grid two">
+	<div>
+		<section class="card" id="receiver-card"><div class="empty">Loading…</div></section>
+
+		<section class="card" id="manual-card">
+			<div class="card-head"><h2>Record now</h2></div>
+			<form id="manual-form" novalidate></form>
+		</section>
+	</div>
+
+	<div>
+		<section class="card flush" id="schedule-card">
+			<div class="card-head"><h2>Schedule</h2><span class="right muted small" id="schedule-note"></span></div>
+			<div id="schedule-list"><div class="empty">Loading…</div></div>
+		</section>
+	</div>
+</div>
+
+<section class="card flush" id="profiles-card" style="margin-top:12px">
+	<div class="card-head">
+		<h2>Recording profiles</h2>
+		<div class="right"><button class="btn btn-small btn-primary" id="profile-new" type="button"><svg class="icon icon-sm"><use href="#i-plus"/></svg>New</button></div>
+	</div>
+	<p class="muted small" style="padding:0 14px">A profile tells StarStream what to record and when. The receiver can record one thing at a time; when two passes overlap, the profile with the higher priority wins.</p>
+	<div id="profiles-list"><div class="empty">Loading…</div></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/radio.js', v=asset) }}"></script>
+{% endblock %}

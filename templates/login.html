@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0a101c">
+	<title>Sign in · StarStream</title>
+	<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/starstream.css', v=asset) }}">
+</head>
+<body class="login-body">
+	<main class="card login-card">
+		<div class="logo">
+			<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+			<div>
+				<h1>StarStream</h1>
+				{% if station_name %}<div class="muted small">{{ station_name }}</div>{% endif %}
+			</div>
+		</div>
+
+		{% if error %}<div class="notice bad" role="alert"><div class="grow">{{ error }}</div></div><br>{% endif %}
+
+		{% if mode == "login" %}
+		<form method="post" action="/login">
+			<input type="hidden" name="csrf_token" value="{{ csrf }}">
+			<div class="field">
+				<label for="password">Password</label>
+				<input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+			</div>
+			<button class="btn btn-primary btn-block" type="submit">Sign in</button>
+		</form>
+
+		{% elif mode == "setup" %}
+		<p>Welcome. Choose a password for this dashboard. You will need it on every device, including when you connect from outside your home network.</p>
+		<form method="post" action="/setup">
+			<input type="hidden" name="csrf_token" value="{{ csrf }}">
+			<div class="field">
+				<label for="password">New password</label>
+				<input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ min_length }}" required autofocus>
+				<div class="hint">At least {{ min_length }} characters.</div>
+			</div>
+			<div class="field">
+				<label for="confirm">Repeat the password</label>
+				<input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="{{ min_length }}" required>
+			</div>
+			<button class="btn btn-primary btn-block" type="submit">Set password and continue</button>
+		</form>
+
+		{% else %}
+		<p>This StarStream station has not been set up yet.</p>
+		<p class="muted">Open it from a device on the same network as the Raspberry Pi to choose a password, or run <code>make configure</code> on the Pi.</p>
+		{% endif %}
+	</main>
+</body>
+</html>

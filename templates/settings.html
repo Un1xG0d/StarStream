@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+	<h1>Settings</h1>
+</div>
+
+<nav class="settings-nav" aria-label="Settings sections">
+	<a class="chip" href="#station">Station</a>
+	<a class="chip" href="#sdr">Receiver</a>
+	<a class="chip" href="#tracking">Tracking</a>
+	<a class="chip" href="#recording">Recording</a>
+	<a class="chip" href="#weather">Weather</a>
+	<a class="chip" href="#sstv">SSTV</a>
+	<a class="chip" href="#notifications">Email</a>
+	<a class="chip" href="#remote">Remote access</a>
+	<a class="chip" href="#security">Security</a>
+	<a class="chip" href="#system">System</a>
+	<a class="chip" href="#about">About</a>
+</nav>
+
+<form id="settings-form" novalidate autocomplete="off">
+	<section class="card settings-section" id="station">
+		<div class="card-head"><h2>Station</h2></div>
+		<div id="station-now" class="small muted" style="margin-bottom:12px"></div>
+		<div data-group="station"></div>
+		<button class="btn btn-small" type="button" id="use-gps" hidden><svg class="icon icon-sm"><use href="#i-crosshair"/></svg>Fill in the current GPS position</button>
+		<p class="muted small" style="margin-top:10px">Your location is used on the Raspberry Pi to work out when satellites pass overhead. It is not sent to any online service.</p>
+	</section>
+
+	<section class="card settings-section" id="sdr">
+		<div class="card-head"><h2>Receiver</h2></div>
+		<div id="sdr-now" class="small muted" style="margin-bottom:12px"></div>
+		<div data-group="sdr"></div>
+	</section>
+
+	<section class="card settings-section" id="tracking">
+		<div class="card-head"><h2>Tracking</h2></div>
+		<div class="section-title">Satellite groups to follow</div>
+		<div data-group="tracking.categories"></div>
+		<div class="section-title">Passes and updates</div>
+		<div data-group="tracking"></div>
+	</section>
+
+	<section class="card settings-section" id="recording">
+		<div class="card-head"><h2>Recording</h2></div>
+		<div data-group="recording"></div>
+		<div id="transcription-note"></div>
+	</section>
+
+	<section class="card settings-section" id="weather">
+		<div class="card-head"><h2>Weather images</h2></div>
+		<div data-group="weather"></div>
+	</section>
+
+	<section class="card settings-section" id="sstv">
+		<div class="card-head"><h2>SSTV</h2></div>
+		<div data-group="sstv"></div>
+	</section>
+
+	<section class="card settings-section" id="notifications">
+		<div class="card-head"><h2>Email</h2></div>
+		<div data-group="notifications"></div>
+		<div id="email-note" style="margin-top:8px"></div>
+		<button class="btn btn-small" type="button" id="test-email" style="margin-top:10px" hidden>Send a test email</button>
+	</section>
+
+	<div class="save-bar" id="save-bar" hidden>
+		<span class="grow">You have unsaved changes.</span>
+		<button class="btn btn-small" type="button" id="settings-discard">Discard</button>
+		<button class="btn btn-small btn-primary" type="submit" id="settings-save">Save</button>
+	</div>
+</form>
+
+<section class="card settings-section" id="remote">
+	<div class="card-head"><h2>Remote access</h2></div>
+	<div id="remote-body"><div class="empty">Loading…</div></div>
+</section>
+
+<section class="card settings-section" id="security">
+	<div class="card-head"><h2>Security</h2></div>
+	<p class="muted small">One password protects the whole dashboard, including recordings and receiver controls. Changing it signs out every other device.</p>
+	<form id="password-form" novalidate>
+		<div class="fields">
+			<div class="field" data-field="current">
+				<label for="pw-current">Current password</label>
+				<input id="pw-current" name="current" type="password" autocomplete="current-password">
+				<div class="error" hidden></div>
+			</div>
+			<div class="field" data-field="new">
+				<label for="pw-new">New password</label>
+				<input id="pw-new" name="new" type="password" autocomplete="new-password" minlength="8">
+				<div class="hint">At least 8 characters. A few random words work well.</div>
+				<div class="error" hidden></div>
+			</div>
+		</div>
+		<button class="btn btn-small btn-primary" type="submit">Change password</button>
+	</form>
+	<form method="post" action="/logout" style="margin-top:16px">
+		<input type="hidden" name="csrf_token" value="{{ csrf }}">
+		<button class="btn btn-small" type="submit"><svg class="icon icon-sm"><use href="#i-logout"/></svg>Sign out of this device</button>
+	</form>
+</section>
+
+<section class="card settings-section" id="system">
+	<div class="card-head"><h2>System</h2></div>
+	<div id="system-body"><div class="empty">Loading…</div></div>
+
+	<div class="section-title">Satellite data</div>
+	<div id="data-body"></div>
+	<button class="btn btn-small" type="button" id="data-refresh" style="margin-top:10px"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>Check for new data</button>
+
+	<div class="section-title">Activity log</div>
+	<pre class="log" id="log-view" tabindex="0">Loading…</pre>
+	<div class="row" style="margin-top:8px">
+		<button class="btn btn-small" type="button" id="log-refresh"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>Refresh</button>
+		<span class="muted small">Full logs on the Pi: <code>make logs</code></span>
+	</div>
+</section>
+
+<section class="card settings-section" id="about">
+	<div class="card-head"><h2>About</h2></div>
+	<p class="small">StarStream tracks satellites and records their radio signals with a Raspberry Pi, an RTL-SDR receiver and a GPS receiver. It only receives; it never transmits.</p>
+	<dl class="kv small" id="about-version"></dl>
+	<div class="section-title">Data and software used</div>
+	<ul class="small muted" style="margin:0;padding-left:18px">
+		<li>Orbital data: <a href="https://celestrak.org/" target="_blank" rel="noopener">CelesTrak</a></li>
+		<li>Transmitter frequencies: <a href="https://db.satnogs.org/" target="_blank" rel="noopener">SatNOGS DB</a> (CC BY-SA 4.0)</li>
+		<li>SSTV event announcements: <a href="https://www.ariss.org/" target="_blank" rel="noopener">ARISS</a></li>
+		<li>Map outlines: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> (public domain). The optional detailed map uses tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></li>
+		<li>Map and orbit software: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>, <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a>, <a href="https://rhodesmill.org/skyfield/" target="_blank" rel="noopener">Skyfield</a></li>
+		<li>Receiving and decoding: rtl-sdr, SoX, multimon-ng, <a href="https://www.satdump.org/" target="_blank" rel="noopener">SatDump</a>, gpsd</li>
+	</ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js', v=asset) }}"></script>
+{% endblock %}

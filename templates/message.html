@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0a101c">
+	<title>{{ title }} · StarStream</title>
+	<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/starstream.css', v=asset) }}">
+</head>
+<body class="login-body">
+	<main class="card login-card">
+		<div class="logo">
+			<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+			<h1>{{ title }}</h1>
+		</div>
+		<p>{{ message }}</p>
+		<a class="btn btn-primary btn-block" href="/">Back to the dashboard</a>
+	</main>
+</body>
+</html>

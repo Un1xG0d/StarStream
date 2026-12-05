@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0a101c">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="StarStream">
+	<meta name="csrf-token" content="{{ csrf }}">
+	<title>{{ title }} · StarStream</title>
+	<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+	<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}">
+	{% block head %}{% endblock %}
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/starstream.css', v=asset) }}">
+</head>
+<body data-page="{{ page }}">
+{% include "icons.html" %}
+
+<header class="topbar">
+	<a class="brand" href="/">
+		<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+		<span class="truncate">StarStream{% if station_name %} <span class="station">{{ station_name }}</span>{% endif %}</span>
+	</a>
+	<button class="status-chips" id="status-button" type="button" aria-label="Station status">
+		<span class="chip-status" id="chip-gps" data-state=""><svg class="icon"><use href="#i-crosshair"/></svg><span class="label">GPS</span></span>
+		<span class="chip-status" id="chip-sdr" data-state=""><svg class="icon"><use href="#i-activity"/></svg><span class="label">SDR</span></span>
+		<span class="chip-status" id="chip-link" data-state=""><svg class="icon"><use href="#i-link"/></svg><span class="label">Remote</span></span>
+	</button>
+</header>
+
+<nav class="tabbar" aria-label="Sections">
+	<a class="rail-brand" href="/">
+		<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+		<span>StarStream</span>
+	</a>
+	{% for item in nav %}
+	<a href="{{ item.url }}" {% if item.id == page %}aria-current="page"{% endif %} aria-label="{{ item.label }}">
+		<svg class="icon"><use href="#i-{{ item.icon }}"/></svg>
+		<span class="short">{{ item.short or item.label }}</span><span class="full">{{ item.label }}</span>
+	</a>
+	{% endfor %}
+	<div class="nav-foot">{% if station_name %}{{ station_name }}{% endif %}</div>
+</nav>
+
+<main class="page" id="main">
+{% block content %}{% endblock %}
+</main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='js/app.js', v=asset) }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

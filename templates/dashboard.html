@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block head %}
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css', v=asset) }}">
+{% endblock %}
+{% block content %}
+<div class="dash">
+	<div class="map-col">
+		<div class="map-wrap" id="map-wrap">
+			<div id="map" role="application" aria-label="Map of satellite positions"></div>
+			<div class="map-clock" id="map-clock"></div>
+			<div class="map-buttons">
+				<button class="btn" id="map-full" type="button" aria-label="Full-screen map" aria-pressed="false"><svg class="icon"><use href="#i-expand"/></svg></button>
+				<button class="btn" id="map-home" type="button" aria-label="Show the whole world"><svg class="icon"><use href="#i-globe"/></svg></button>
+				<button class="btn" id="map-follow" type="button" aria-label="Keep the selected satellite centred" aria-pressed="false"><svg class="icon"><use href="#i-crosshair"/></svg></button>
+				<button class="btn" id="map-tiles" type="button" aria-label="Detailed map (downloads map images from the internet)" aria-pressed="false"><svg class="icon"><use href="#i-layers"/></svg></button>
+			</div>
+		</div>
+		<div class="chips" id="category-chips" aria-label="Satellite categories"></div>
+	</div>
+
+	<div class="side">
+		<div id="alerts"></div>
+		<section class="card" id="selected-card" aria-live="off">
+			<div class="empty">Loading satellites…</div>
+		</section>
+		<section class="card" id="now-card"></section>
+		<section class="card flush" id="passes-card">
+			<div class="card-head"><h2>Upcoming passes</h2><span class="right muted small" id="passes-note"></span></div>
+			<div id="passes-list"><div class="empty">Loading…</div></div>
+		</section>
+		<p class="muted small center" id="data-credit"></p>
+	</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='vendor/satellite/satellite.min.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/orbit.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js', v=asset) }}"></script>
+{% endblock %}

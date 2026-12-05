@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+	<h1>Weather</h1>
+	<span class="muted small" id="wx-count"></span>
+</div>
+
+<div id="wx-alerts"></div>
+
+<div class="grid two">
+	<section class="card flush">
+		<div class="card-head"><h2>Receiving</h2><div class="right"><a class="btn btn-small" href="/radio">Profiles</a></div></div>
+		<div id="wx-profiles"><div class="empty">Loading…</div></div>
+	</section>
+	<section class="card flush">
+		<div class="card-head"><h2>Next weather passes</h2></div>
+		<div id="wx-passes"><div class="empty">Loading…</div></div>
+	</section>
+</div>
+
+<div class="section-title" style="margin-top:20px">Images</div>
+<div class="chips" id="wx-filters" role="group" aria-label="Filter images by satellite"></div>
+<div id="wx-gallery"><div class="empty">Loading…</div></div>
+<div class="center" style="margin-top:12px"><button class="btn" id="wx-more" type="button" hidden>Show more</button></div>
+
+<section class="card" style="margin-top:16px">
+	<div class="card-head"><h2>About the weather satellites</h2></div>
+	<p class="small">StarStream receives <strong>Meteor-M</strong> satellites, which send digital pictures (LRPT) on 137.9 MHz. The pictures are decoded by <a href="https://www.satdump.org/" rel="noopener" target="_blank">SatDump</a>.</p>
+	<p class="small muted">The NOAA-15, NOAA-18 and NOAA-19 satellites that the original StarStream recorded were switched off in 2025, so they can no longer be received. Their older pictures stay in this gallery and under Recordings.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/media.js', v=asset) }}"></script>
+<script src="{{ url_for('static', filename='js/weather.js', v=asset) }}"></script>
+{% endblock %}
