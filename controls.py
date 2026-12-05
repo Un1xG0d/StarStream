@@ -528,8 +528,8 @@ def run_capture(profile, job, stop_event, state, location):
 			pass
 	add_recording(entry)
 	state.update(recording_id=recording_id, phase="recording")
-	label = job.get("satellite") or "manual recording"
-	settings.log_event(f"Started recording {label} on {job['frequency_mhz']} MHz ({profile.get('name') or 'manual'}).")
+	subject = f" {job['satellite']}" if job.get("satellite") else ""
+	settings.log_event(f"Started recording{subject} on {job['frequency_mhz']} MHz ({profile.get('name') or 'manual'}).")
 	try:
 		if free_mb < settings.load_settings()["recording"]["min_free_mb"]:
 			raise CaptureError(f"Not enough free disk space ({free_mb} MB).")
@@ -554,13 +554,111 @@ def run_capture(profile, job, stop_event, state, location):
 # Processing (runs after the receiver has been released)
 # ---------------------------------------------------------------------------
 
-def transcribe_audio(mp3_path):
+# Telling a transmission from an empty channel. Measured with the station's own receiver:
+# an empty FM channel reads 9 to 11 dB on the scale below, a voice transmission 20 to 35 dB.
+SIGNAL_BLOCK_SECONDS = 0.05   # the recording is judged in slices this long
+SIGNAL_RATIO_DB = 15          # a slice above this counts as "someone is transmitting"
+SIGNAL_MIN_SECONDS = 0.5      # shorter bursts are crackle, not speech
+SIGNAL_JOIN_SECONDS = 2.0     # pauses between words shorter than this stay inside one segment
+SIGNAL_PADDING_SECONDS = 0.75 # kept before and after each segment
+EXCERPT_GAP_SECONDS = 0.3     # silence placed between two segments in the excerpt
+EXCERPT_MAX_BYTES = 24 * 1024 * 1024  # the speech-to-text service accepts files up to 25 MB
+
+def heard_segments(wav_path):
+	"""
+	Find the parts of an FM recording in which a station was actually on the air.
+
+	An FM receiver with nothing to receive produces loud hiss across the whole audio range.
+	When a transmission arrives the hiss above the voice range (5-10 kHz) drops sharply, while
+	the voice range (300-3000 Hz) carries the speech. Comparing the two tells them apart.
+
+	Returns a list of (start, end) in seconds, which is empty when only hiss was recorded, or
+	None when the recording cannot be judged (its sample rate is too low to contain 10 kHz).
+	"""
+	import wave
+	import numpy
+	try:
+		handle = wave.open(wav_path, "rb")
+	except (OSError, wave.Error, EOFError):
+		return None
+	with handle:
+		rate, channels, width = handle.getframerate(), handle.getnchannels(), handle.getsampwidth()
+		if rate < 22000 or width != 2:
+			return None
+		size = int(rate * SIGNAL_BLOCK_SECONDS)
+		frequencies = numpy.fft.rfftfreq(size, 1 / rate)
+		voice_band = (frequencies >= 300) & (frequencies <= 3000)
+		hiss_band = (frequencies >= 5000) & (frequencies <= 10000)
+		window = numpy.hanning(size)
+		ratios = []
+		while True:  # ten seconds at a time, so a long pass does not fill the Pi's memory
+			samples = numpy.frombuffer(handle.readframes(size * 200), dtype="<i2")
+			if channels > 1:
+				samples = samples[:len(samples) // channels * channels].reshape(-1, channels).mean(axis=1)
+			count = len(samples) // size
+			if count == 0:
+				break
+			blocks = samples[:count * size].reshape(count, size).astype(numpy.float32)
+			power = numpy.abs(numpy.fft.rfft(blocks * window, axis=1)) ** 2 + 1e-9
+			ratios.append(10 * numpy.log10(power[:, voice_band].mean(axis=1) / power[:, hiss_band].mean(axis=1)))
+	if not ratios:
+		return []
+	ratio = numpy.concatenate(ratios)
+	if len(ratio) >= 7:  # a running median over 0.35 s removes single clicks
+		padded = numpy.pad(ratio, 3, mode="edge")
+		ratio = numpy.median(numpy.lib.stride_tricks.sliding_window_view(padded, 7), axis=1)
+	active = list(ratio > SIGNAL_RATIO_DB) + [False]
+	runs, begin = [], None
+	for index, flag in enumerate(active):
+		if flag and begin is None:
+			begin = index
+		elif not flag and begin is not None:
+			if (index - begin) * SIGNAL_BLOCK_SECONDS >= SIGNAL_MIN_SECONDS:
+				runs.append([begin * SIGNAL_BLOCK_SECONDS, index * SIGNAL_BLOCK_SECONDS])
+			begin = None
+	total = len(ratio) * SIGNAL_BLOCK_SECONDS
+	segments = []
+	for start, end in runs:
+		start, end = max(0.0, start - SIGNAL_PADDING_SECONDS), min(total, end + SIGNAL_PADDING_SECONDS)
+		if segments and start - segments[-1][1] <= SIGNAL_JOIN_SECONDS:
+			segments[-1][1] = end
+		else:
+			segments.append([start, end])
+	return [(round(start, 2), round(end, 2)) for start, end in segments]
+
+def write_excerpt(wav_path, segments, excerpt_path):
+	"""Write only the given (start, end) parts of a recording to a new, smaller WAV file. Returns its length in seconds."""
+	import wave
+	import numpy
+	with wave.open(wav_path, "rb") as source:
+		rate, channels = source.getframerate(), source.getnchannels()
+		step = max(1, rate // 16000)  # speech needs no more than about 16,000 samples a second
+		gap = numpy.zeros(int(rate / step * EXCERPT_GAP_SECONDS), dtype="<i2")
+		parts = []
+		for start, end in segments:
+			source.setpos(min(int(start * rate), source.getnframes()))
+			samples = numpy.frombuffer(source.readframes(int((end - start) * rate)), dtype="<i2")
+			if channels > 1:
+				samples = samples[:len(samples) // channels * channels].reshape(-1, channels).mean(axis=1)
+			count = len(samples) // step
+			# Averaging neighbouring samples lowers the sample rate without adding whistles.
+			reduced = samples[:count * step].reshape(count, step).mean(axis=1).astype("<i2")
+			parts += [reduced, gap]
+	audio = numpy.concatenate(parts[:-1]) if parts else numpy.zeros(0, dtype="<i2")
+	with wave.open(excerpt_path, "wb") as target:
+		target.setnchannels(1)
+		target.setsampwidth(2)
+		target.setframerate(rate // step)
+		target.writeframes(audio.tobytes())
+	return len(audio) / (rate // step)
+
+def transcribe_audio(audio_path):
 	"""Optional speech-to-text through the OpenAI API. Returns None when no API key is configured."""
 	api_key = os.getenv("OPENAI_API_KEY")
 	if not api_key:
 		return None
 	import openai
-	with open(mp3_path, "rb") as audio:
+	with open(audio_path, "rb") as audio:
 		if hasattr(openai, "OpenAI"):
 			client = openai.OpenAI(api_key=api_key, timeout=180)
 			return client.audio.transcriptions.create(model="whisper-1", file=audio).text
@@ -684,14 +782,29 @@ def process_recording(recording_id, on_step=lambda step: None, force=False):
 						notes.append("No SSTV image was found in this recording.")
 				elif record_type in ("voice", "audio") and automatic and (force or record.get("transcribe")):
 					on_step("Transcribing audio")
+					audio_path = os.path.join(settings.RECORDINGS_DIR, recording_id + ".mp3")
+					excerpt_path = os.path.join(settings.RECORDINGS_DIR, recording_id + ".excerpt.wav")
 					try:
-						transcript = transcribe_audio(os.path.join(settings.RECORDINGS_DIR, recording_id + ".mp3"))
-						if transcript is None:
+						# Speech-to-text invents sentences when it is given nothing but hiss, so it
+						# only gets the parts of the pass in which a station was really heard.
+						segments = heard_segments(wav_path) if str(record.get("mode") or "FM").upper() == "FM" else None
+						if segments is not None and not segments:
+							fields.update(transcript="")
+							notes.append("No transmission was heard in this recording (only background hiss), so there was nothing to transcribe.")
+						elif not os.getenv("OPENAI_API_KEY"):
 							notes.append("Transcription skipped: no OpenAI API key is configured.")
 						else:
-							fields.update(transcript=transcript)
+							if segments:
+								heard = write_excerpt(wav_path, segments, excerpt_path)
+								if os.path.getsize(excerpt_path) <= EXCERPT_MAX_BYTES:
+									audio_path = excerpt_path
+									notes.append(f"A transmission was heard for about {max(1, round(heard))} s of this recording; the transcript covers that part.")
+							fields.update(transcript=transcribe_audio(audio_path) or "")
 					except Exception as error:
 						notes.append(f"Transcription failed: {error.__class__.__name__}: {str(error)[:200]}")
+					finally:
+						if os.path.isfile(excerpt_path):
+							os.remove(excerpt_path)
 			except ProcessingError as error:
 				notes.append(str(error))
 			finally:
