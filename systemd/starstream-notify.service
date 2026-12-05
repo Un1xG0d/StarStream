@@ -1,0 +1,23 @@
+# Sends the start-up email with the dashboard address (see notify.py).
+# Template: scripts/install.sh fills in @USER@ and @APP_DIR@.
+
+[Unit]
+Description=StarStream start-up email
+After=network-online.target starstream.service starstream-tunnel.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@APP_DIR@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@APP_DIR@/.venv/bin/python notify.py
+Restart=always
+RestartSec=30
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

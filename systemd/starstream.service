@@ -1,0 +1,27 @@
+# StarStream web application, GPS reader and SDR scheduler.
+# This is a template: scripts/install.sh replaces @USER@ and @APP_DIR@ with the
+# real user name and folder, then installs it to /etc/systemd/system/.
+
+[Unit]
+Description=StarStream satellite receiver (web application and scheduler)
+After=network.target gpsd.socket
+Wants=gpsd.socket
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@APP_DIR@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@APP_DIR@/.venv/bin/python web.py
+# Start again after a crash, but not in a tight loop.
+Restart=always
+RestartSec=5
+# A running recording is stopped cleanly and the receiver released before the service ends.
+KillSignal=SIGTERM
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
