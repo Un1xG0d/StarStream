@@ -1,6 +1,6 @@
 # StarStream
 
-StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS receiver into an unattended satellite ground station. It tracks satellites, records the ones you choose when they pass overhead, decodes what it can, and shows everything in a simple web dashboard.
+StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS dongle into an unattended satellite ground station. It tracks satellites, records the ones you choose when they pass overhead, decodes what it can, and shows everything in a simple web dashboard.
 
 <p align="center">
   <img src="static/img/screenshot_computer.png" alt="The StarStream dashboard on a computer" width="70%">
