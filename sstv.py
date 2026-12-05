@@ -319,7 +319,8 @@ def _scan(signal, starts, offset_seconds, scan_seconds, width):
 
 def _to_image(luma, red_difference, blue_difference):
 	from PIL import Image
-	planes = [Image.fromarray(numpy.rint(plane).astype(numpy.uint8), "L") for plane in (luma, blue_difference, red_difference)]
+	# A two-dimensional array of 8-bit numbers becomes a greyscale ("L") picture by itself.
+	planes = [Image.fromarray(numpy.rint(plane).astype(numpy.uint8)) for plane in (luma, blue_difference, red_difference)]
 	return Image.merge("YCbCr", planes).convert("RGB")
 
 def _decode_pd(signal, starts, mode):
