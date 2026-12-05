@@ -13,6 +13,10 @@ that one job and keeps doing it:
 
 The tunnel is never opened while no dashboard password is set, so the
 application cannot be reached from the internet without a login.
+
+Remote access is only for phone-hotspot networks (SSID contains "phone" or
+"hotspot"). On a normal home Wi-Fi the tunnel stays closed and the dashboard
+is reached at the Pi's .local name or LAN IP.
 """
 import os
 import signal
@@ -56,6 +60,17 @@ def blocked_reason():
 		return "not_configured", "NGROK_AUTHTOKEN is not set in .env"
 	if not settings.password_is_set():
 		return "blocked", "No dashboard password is set. Run `make configure` to set one; the tunnel stays closed until then."
+	ssid = status.wifi_ssid()
+	if not status.is_phone_hotspot(ssid):
+		if ssid:
+			return "blocked", (
+				f"On Wi-Fi '{ssid}', which is not a phone hotspot. "
+				"Remote access stays off; open the local address on your network instead."
+			)
+		return "blocked", (
+			"Not on a phone hotspot Wi-Fi (SSID must contain 'phone' or 'hotspot'). "
+			"Remote access stays off; open the local address on your network instead."
+		)
 	if not app_is_up():
 		return "waiting", "Waiting for the StarStream web application"
 	if not status.internet_reachable():

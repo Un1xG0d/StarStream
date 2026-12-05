@@ -1,8 +1,11 @@
 """Sends the startup email (the starstream-notify service).
 
-Once per boot, when the ngrok tunnel is online, the public dashboard address is
-emailed through mailer.py. This program adds what a headless station needs around that:
+Once per boot, when the Pi is on a phone hotspot and the ngrok tunnel is online,
+the public dashboard address is emailed through mailer.py. This program adds
+what a headless station needs around that:
 
+* it only runs on phone-hotspot networks (SSID contains "phone" or "hotspot"),
+  so a normal home Wi-Fi start does not send mail,
 * it waits for the internet and the tunnel instead of failing at startup,
 * it retries when sending fails,
 * it does not send again when a service merely restarts, only when the public
@@ -12,7 +15,6 @@ emailed through mailer.py. This program adds what a headless station needs aroun
 """
 import json
 import os
-import socket
 import sys
 import time
 import urllib.request
@@ -47,24 +49,36 @@ def app_status():
 		return None
 
 def local_address():
-	hostname = socket.gethostname()
-	return f"http://{hostname if '.' in hostname else hostname + '.local'}:{settings.PORT}"
+	return settings.local_url()
+
+def skip_reason():
+	"""Why no start-up email should be sent right now, or None when sending is allowed."""
+	if not settings.load_settings()["notifications"]["startup_email"]:
+		return "Startup email is off."
+	if not mailer.is_configured():
+		return "Startup email skipped: GMAIL_ADDRESS and GMAIL_APP_PASSWORD are not set in .env."
+	ssid = status.wifi_ssid()
+	if not status.is_phone_hotspot(ssid):
+		if ssid:
+			return f"Startup email skipped: on Wi-Fi '{ssid}', which is not a phone hotspot."
+		return "Startup email skipped: not on a phone hotspot Wi-Fi (SSID must contain 'phone' or 'hotspot')."
+	return None
 
 def main():
 	settings.ensure_dirs()
 	retry_wait = CHECK_SECONDS
-	announced_skip = False
+	announced_skip = None
 	while True:
 		state = load_state()
-		enabled = settings.load_settings()["notifications"]["startup_email"]
-		if not enabled or not mailer.is_configured():
-			if not announced_skip:
-				settings.log_event("Startup email is off." if not enabled else "Startup email skipped: GMAIL_ADDRESS and GMAIL_APP_PASSWORD are not set in .env.")
-				announced_skip = True
+		reason = skip_reason()
+		if reason:
+			if announced_skip != reason:
+				settings.log_event(reason)
+				announced_skip = reason
 			save_state(state)
 			time.sleep(60)
 			continue
-		announced_skip = False
+		announced_skip = None
 		tunnel = status.tunnel()
 		url = tunnel["url"]
 		timestamp = datetime.now().strftime("%m-%d-%Y %H:%M")

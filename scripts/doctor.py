@@ -255,11 +255,19 @@ def check_online(settings, app_status):
 			report("warn", f"Satellite data is {data['age_days']:.0f} days old: pass times are getting less accurate", "It refreshes automatically when the Pi is online.")
 		else:
 			report("ok", f"Satellite data is {data['age_days']:.1f} days old")
+		ssid = status.wifi_ssid()
+		if ssid:
+			if status.is_phone_hotspot(ssid):
+				report("ok", f"Wi-Fi: '{ssid}' (phone hotspot: tunnel and start-up email are allowed)")
+			else:
+				report("ok", f"Wi-Fi: '{ssid}' (home network: use the local address; tunnel and start-up email stay off)")
 		tunnel = app_status["tunnel"]
 		if tunnel["status"] == "online":
 			report("ok", "Remote access is online (the address is on the dashboard and in the start-up email)")
 		elif tunnel["status"] == "not_configured":
 			pass  # already reported under Configuration
+		elif tunnel["status"] == "blocked" and not status.is_phone_hotspot(ssid):
+			report("ok", "Remote access is off on this Wi-Fi (expected on a home network)")
 		else:
 			report("warn", f"Remote access is {tunnel['status']}" + (f": {tunnel['error']}" if tunnel.get("error") else ""), "Look at `journalctl -u starstream-tunnel -n 50`.")
 		for warning in app_status.get("warnings", []):

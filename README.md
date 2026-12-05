@@ -40,7 +40,7 @@ make install
 
 `make install` installs the system packages ([rtl-sdr](https://osmocom.org/projects/rtl-sdr/wiki), [SoX](https://sox.sourceforge.net/), [multimon-ng](https://github.com/EliasOenal/multimon-ng), [gpsd](https://gpsd.gitlab.io/gpsd/), [SatDump](https://www.satdump.org/)), creates a Python environment in `.venv`, sets up three systemd services that start on boot, and asks you to choose the dashboard password. It works for any user name and folder, and it is safe to run again at any time: it never overwrites your settings, your `.env` or your recordings.
 
-When it finishes, open `http://<name-of-your-pi>.local:8000` from a device on the same network.
+When it finishes, open `http://<name-of-your-pi>.local` from a device on the same network.
 
 If the receiver was plugged in during the first install, restart the Pi once so the receiver driver change takes effect.
 
@@ -50,8 +50,8 @@ Three features need an account elsewhere. All are optional; StarStream works wit
 
 | Variable | What it enables |
 | --- | --- |
-| `NGROK_AUTHTOKEN` | Remote access to the dashboard through an [ngrok](https://ngrok.com/) tunnel |
-| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | An email with the dashboard address every time the Pi starts ([create an app password](https://myaccount.google.com/apppasswords)) |
+| `NGROK_AUTHTOKEN` | Remote access through an [ngrok](https://ngrok.com/) tunnel when the Pi is on a phone hotspot (Wi-Fi name containing "phone" or "hotspot") |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | An email with the dashboard address when the Pi starts on a phone hotspot ([create an app password](https://myaccount.google.com/apppasswords)) |
 | `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings ([OpenAI](https://platform.openai.com/)). Only the parts of a recording in which a transmission was heard are sent; a pass with nothing but hiss is not sent at all. |
 
 `N2YO_API_KEY` from earlier installations is no longer used; you can leave it in place.
@@ -83,7 +83,7 @@ Run these in the StarStream folder on the Pi.
 
 **SSTV events.** The ISS transmits pictures a few times a year. StarStream reads the announcements from [ARISS](https://www.ariss.org/upcoming-sstv-events.html) (Amateur Radio on the International Space Station) and lists each event with its dates, frequency and mode. Switch on "Record this event automatically" and enable the ISS SSTV profile, and every usable pass during the event is recorded and decoded. Events that are announced without complete details are listed but not recorded. You can also add an event yourself.
 
-**Remote access.** With `NGROK_AUTHTOKEN` set, the dashboard is reachable from anywhere at the address shown under Settings > Remote access and in the start-up email. The address changes when the tunnel restarts unless you reserve a domain in your ngrok account and set `NGROK_DOMAIN`.
+**Remote access.** With `NGROK_AUTHTOKEN` set, the ngrok tunnel and start-up email only run when the Pi joins a phone hotspot (the Wi-Fi name contains "phone" or "hotspot", for example an iPhone personal hotspot). On a normal home network, use `http://<pi-name>.local` instead. When the tunnel is up, the address is shown under Settings > Remote access and in the start-up email. That address changes when the tunnel restarts unless you reserve a domain in your ngrok account and set `NGROK_DOMAIN`.
 
 ## Security
 
@@ -134,15 +134,15 @@ Start with `make doctor`. It checks each part and says what to do about anything
 
 | Problem | What to check |
 | --- | --- |
-| The dashboard does not open | `make status`, then `make logs`. The address is `http://<pi-name>.local:8000`; try the Pi's IP address if `.local` names do not work on your network. |
+| The dashboard does not open | `make status`, then `make logs`. The address is `http://<pi-name>.local`; try the Pi's IP address if `.local` names do not work on your network. |
 | "No RTL-SDR receiver found" | Reseat the receiver, prefer a USB 2 port or a powered hub, then `make doctor`. After the first install, restart the Pi once. |
 | Recordings fail with "usb_claim_interface" or "device busy" | Another program is using the receiver. Restart the Pi; if it persists, run `make install` again to remove leftovers of the original start-up script. |
 | No GPS fix | The receiver needs a view of the sky and can take several minutes. Check `cgps`. StarStream uses the last saved position meanwhile. |
 | No passes are listed | StarStream needs a location (GPS fix or manual coordinates) and satellite data (downloaded automatically when online; see Settings > System). |
 | Weather passes record but give no image | Use a 137 MHz antenna with a clear view, prefer passes above 30 degrees, and try a fixed gain (around 35 to 40 dB) in the profile. The capture log in the recording's details shows whether SatDump locked onto the signal. |
 | "SatDump is installed but cannot start" | The system is older than Raspberry Pi OS 12 (bookworm). Everything else keeps working. For weather images, back up the station (see above), put the current Raspberry Pi OS Lite (64-bit) on the SD card, install StarStream again and copy the backup back before running `make install`. |
-| No remote address | Settings > Remote access shows the reason. The tunnel needs `NGROK_AUTHTOKEN`, a dashboard password and an internet connection. Details: `journalctl -u starstream-tunnel -n 50`. |
-| No start-up email | Use "Send a test email" under Settings > Email; the message explains what Gmail rejected. An app password is required, not your normal Gmail password. |
+| No remote address | Settings > Remote access shows the reason. The tunnel needs a phone-hotspot Wi-Fi name, `NGROK_AUTHTOKEN`, a dashboard password and an internet connection. Details: `journalctl -u starstream-tunnel -n 50`. |
+| No start-up email | Start-up mail is only sent on a phone hotspot. Use "Send a test email" under Settings > Email to check Gmail; an app password is required, not your normal Gmail password. |
 | Forgotten dashboard password | Run `make configure` on the Pi. |
 
 ## Development
@@ -150,7 +150,7 @@ Start with `make doctor`. It checks each part and says what to do about anything
 StarStream runs on a Mac or Linux computer without a receiver or GPS; the dashboard then shows that they are missing.
 
 ```
-make dev      # run the dashboard at http://localhost:8000
+make dev      # run the dashboard at http://localhost:8000 (port 8000 on a laptop; the Pi uses port 80)
 make test     # run the automated tests
 make lint     # check Python style with Ruff
 ```

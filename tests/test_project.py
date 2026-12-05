@@ -39,6 +39,9 @@ def test_service_files_are_templates():
 		assert "ExecStart=@APP_DIR@/.venv/bin/python " in text
 		assert "Restart=always" in text and "WantedBy=multi-user.target" in text
 		assert "User=root" not in text
+	web = read(os.path.join(ROOT, "systemd", "starstream.service"))
+	assert "AmbientCapabilities=CAP_NET_BIND_SERVICE" in web
+	assert "CapabilityBoundingSet=CAP_NET_BIND_SERVICE" in web
 
 def test_installer_is_valid_and_careful():
 	script = os.path.join(ROOT, "scripts", "install.sh")
@@ -149,10 +152,47 @@ def test_email_uses_the_configured_gmail_account(monkeypatch):
 	assert "app-password-value" not in sent["mail"][2]  # the password is used to log in, never written into the email
 
 def test_local_address_is_not_doubled(monkeypatch):
-	monkeypatch.setattr(notify.socket, "gethostname", lambda: "starstream.local")
-	assert notify.local_address() == f"http://starstream.local:{settings.PORT}"
-	monkeypatch.setattr(notify.socket, "gethostname", lambda: "starstream")
-	assert notify.local_address() == f"http://starstream.local:{settings.PORT}"
+	monkeypatch.setattr("socket.gethostname", lambda: "starstream.local")
+	assert notify.local_address() == settings.local_url("starstream.local")
+	monkeypatch.setattr("socket.gethostname", lambda: "starstream")
+	assert notify.local_address() == settings.local_url("starstream")
+	assert settings.local_url("starstream") == ("http://starstream.local" if settings.PORT == 80 else f"http://starstream.local:{settings.PORT}")
+
+def test_phone_hotspot_ssid_matching():
+	import status
+	assert status.is_phone_hotspot("Alan's iPhone 17 Pro")
+	assert status.is_phone_hotspot("Android Hotspot")
+	assert status.is_phone_hotspot("PHONE-HOTSPOT")
+	assert not status.is_phone_hotspot("Home-WiFi")
+	assert not status.is_phone_hotspot("Starlink")
+	assert not status.is_phone_hotspot("")
+
+def test_tunnel_stays_closed_off_a_phone_hotspot(monkeypatch):
+	monkeypatch.setattr(tunnel, "load_dotenv", lambda *_args, **_kwargs: None)
+	monkeypatch.setenv("NGROK_AUTHTOKEN", "test-token")
+	monkeypatch.setattr(settings, "password_is_set", lambda: True)
+	monkeypatch.setattr(tunnel.status, "wifi_ssid", lambda: "LivingRoom")
+	monkeypatch.setattr(tunnel.status, "is_phone_hotspot", lambda ssid=None: False)
+	code, message = tunnel.blocked_reason()
+	assert code == "blocked"
+	assert "LivingRoom" in message and "phone hotspot" in message
+
+def test_tunnel_opens_on_a_phone_hotspot_when_ready(monkeypatch):
+	monkeypatch.setattr(tunnel, "load_dotenv", lambda *_args, **_kwargs: None)
+	monkeypatch.setenv("NGROK_AUTHTOKEN", "test-token")
+	monkeypatch.setattr(settings, "password_is_set", lambda: True)
+	monkeypatch.setattr(tunnel.status, "wifi_ssid", lambda: "Alan's iPhone 17 Pro")
+	monkeypatch.setattr(tunnel.status, "is_phone_hotspot", lambda ssid=None: True)
+	monkeypatch.setattr(tunnel, "app_is_up", lambda: True)
+	monkeypatch.setattr(tunnel.status, "internet_reachable", lambda: True)
+	assert tunnel.blocked_reason() is None
+
+def test_startup_email_is_skipped_off_a_phone_hotspot(monkeypatch):
+	monkeypatch.setattr(settings, "load_settings", lambda: {"notifications": {"startup_email": True}})
+	monkeypatch.setattr(mailer, "is_configured", lambda: True)
+	monkeypatch.setattr(notify.status, "wifi_ssid", lambda: "OfficeNet")
+	monkeypatch.setattr(notify.status, "is_phone_hotspot", lambda ssid=None: False)
+	assert "OfficeNet" in notify.skip_reason()
 
 def test_tunnel_is_always_requested_as_https():
 	# Found on the Pi: current ngrok programs reject the older `bind_tls` wording, so both forms are kept apart.

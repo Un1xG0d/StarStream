@@ -56,9 +56,10 @@ doctor: $(PYTHON)
 	@$(PYTHON) scripts/doctor.py
 
 # Development: creates the environment when needed, then runs the app in the foreground.
+# Port 8000 avoids needing root for privileged port 80 on a laptop.
 dev: $(PYTHON)
 	@$(PYTHON) -c "import flask" 2>/dev/null || $(PYTHON) -m pip install -r requirements-dev.txt
-	$(PYTHON) web.py
+	STARSTREAM_PORT=$${STARSTREAM_PORT:-8000} $(PYTHON) web.py
 
 test: $(PYTHON)
 	@$(PYTHON) -c "import pytest" 2>/dev/null || $(PYTHON) -m pip install -r requirements-dev.txt

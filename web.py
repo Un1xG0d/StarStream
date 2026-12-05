@@ -441,8 +441,7 @@ def build_status():
 	station_status = station.status()
 	station_status["name"] = settings.load_settings()["station"]["name"]
 	system = dict(status.system())
-	hostname = system["hostname"]
-	system["local_url"] = f"http://{hostname if '.' in hostname else hostname + '.local'}:{settings.PORT}"
+	system["local_url"] = settings.local_url(system["hostname"])
 	return {
 		"time": time.time(),
 		"station": station_status,

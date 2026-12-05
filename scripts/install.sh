@@ -388,8 +388,12 @@ if [ "${#WARNINGS[@]}" -gt 0 ]; then
 	printf '\nFinished with %d warning(s):\n' "${#WARNINGS[@]}"
 	printf '  - %s\n' "${WARNINGS[@]}"
 fi
-PORT="$("$PYTHON" -c 'import settings; print(settings.PORT)' 2>/dev/null || echo 8000)"
-printf '\nStarStream is installed. Open http://%s.local:%s on your home network.\n' "$(hostname)" "$PORT"
+PORT="$("$PYTHON" -c 'import settings; print(settings.PORT)' 2>/dev/null || echo 80)"
+if [ "$PORT" = "80" ]; then
+	printf '\nStarStream is installed. Open http://%s.local on your home network.\n' "$(hostname)"
+else
+	printf '\nStarStream is installed. Open http://%s.local:%s on your home network.\n' "$(hostname)" "$PORT"
+fi
 printf 'Useful commands: make status, make logs, make doctor, make configure\n'
 if id -nG "$APP_USER" | grep -qw plugdev && ! id -nG | grep -qw plugdev; then
 	printf 'Note: you were just added to the plugdev group. The services already use it; log out and in again to use rtl_test yourself.\n'

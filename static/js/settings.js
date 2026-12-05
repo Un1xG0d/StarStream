@@ -33,7 +33,7 @@
 		"sstv.events_refresh_hours": ["Check every (hours)", ""],
 		"sstv.auto_record": ["Record announced events automatically", "Each event can also be switched on or off on the SSTV Events page."],
 		"sstv.decoder_command": ["External SSTV decoder", ""],
-		"notifications.startup_email": ["Email me when StarStream starts", "Sent once per start-up with the dashboard address and a short status report."],
+		"notifications.startup_email": ["Email me when StarStream starts", "Sent once per start-up on a phone hotspot (Wi-Fi name containing phone or hotspot), with the dashboard address and a short status report. Skipped on a normal home network."],
 	};
 
 	/* ---- Building the form from the schema ------------------------------- */
@@ -195,9 +195,9 @@
 		])];
 		if (tunnel.error) parts.push(h("div", { style: "margin-top:10px" }, notice(tunnel.status === "error" ? "bad" : "warn", tunnel.error)));
 		if (tunnel.status === "not_configured") {
-			parts.push(h("p", { class: "small muted", style: "margin-top:10px" }, "To reach StarStream from outside your home, add your ngrok token as NGROK_AUTHTOKEN in the .env file on the Raspberry Pi, then run ", h("code", {}, "make restart"), ". The token is never shown here."));
+			parts.push(h("p", { class: "small muted", style: "margin-top:10px" }, "To reach StarStream from a phone hotspot, add your ngrok token as NGROK_AUTHTOKEN in the .env file on the Raspberry Pi, then run ", h("code", {}, "make restart"), ". The token is never shown here."));
 		} else {
-			parts.push(h("p", { class: "small muted", style: "margin-top:10px" }, "Everyone who opens the address must sign in with the dashboard password. The tunnel stays closed while no password is set. The address is included in the start-up email."));
+			parts.push(h("p", { class: "small muted", style: "margin-top:10px" }, "The tunnel and start-up email only run when the Pi is on a phone hotspot (Wi-Fi name containing \"phone\" or \"hotspot\"). On a home network, use the local address above. Everyone who opens the dashboard must sign in with the password."));
 		}
 		replace(document.getElementById("remote-body"), parts);
 	}

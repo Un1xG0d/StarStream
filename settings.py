@@ -43,10 +43,18 @@ AUTH_FILE = os.path.join(DATA_DIR, "auth.json")
 OUTPUT_LOG = os.path.join(LOG_DIR, "output.log")
 RECORDINGS_LOG = os.path.join(LOG_DIR, "recordings.json")
 
-PORT = int(os.environ.get("STARSTREAM_PORT", "8000"))
+PORT = int(os.environ.get("STARSTREAM_PORT", "80"))
 MAX_LOG_BYTES = 1024 * 1024
 
 _lock = threading.RLock()
+
+def local_url(hostname=None):
+	"""http://hostname.local for the dashboard; omits :80 so browsers show a clean address."""
+	import socket
+	host = hostname or socket.gethostname()
+	if "." not in host:
+		host += ".local"
+	return f"http://{host}" if PORT == 80 else f"http://{host}:{PORT}"
 
 def ensure_dirs():
 	for path in (DATA_DIR, CACHE_DIR, RUNTIME_DIR, LOG_DIR, MEDIA_DIR, RECORDINGS_DIR, IMAGES_DIR):

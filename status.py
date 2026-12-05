@@ -111,6 +111,45 @@ def internet_reachable():
 		return False
 	return _cached("internet", 60, check)
 
+# Wi-Fi names that look like a phone tether. Matched as substrings, case-insensitive,
+# so "Alan's iPhone 17 Pro" and "Android Hotspot" both qualify.
+HOTSPOT_MARKERS = ("phone", "hotspot")
+
+def wifi_ssid():
+	"""Current Wi-Fi network name, or None when unknown / not on Wi-Fi."""
+	def read():
+		if shutil.which("iwgetid"):
+			try:
+				result = subprocess.run(["iwgetid", "-r"], capture_output=True, text=True, timeout=5)
+				ssid = (result.stdout or "").strip()
+				if result.returncode == 0 and ssid:
+					return ssid
+			except (OSError, subprocess.SubprocessError):
+				pass
+		if shutil.which("nmcli"):
+			try:
+				result = subprocess.run(
+					["nmcli", "-t", "-f", "ACTIVE,SSID", "dev", "wifi"],
+					capture_output=True, text=True, timeout=5)
+			except (OSError, subprocess.SubprocessError):
+				result = None
+			if result and result.returncode == 0:
+				for line in (result.stdout or "").splitlines():
+					# tabular: "yes:Network Name" (SSID may contain colons)
+					active, _, rest = line.partition(":")
+					if active == "yes" and rest.strip():
+						return rest.strip()
+		return None
+	return _cached("wifi_ssid", 15, read)
+
+def is_phone_hotspot(ssid=None):
+	"""True when the Wi-Fi name looks like a phone tether / personal hotspot."""
+	name = wifi_ssid() if ssid is None else ssid
+	if not name:
+		return False
+	lowered = name.casefold()
+	return any(marker in lowered for marker in HOTSPOT_MARKERS)
+
 def tunnel():
 	"""State written by the tunnel service. A missing heartbeat means the service is not running."""
 	state = settings.read_json(TUNNEL_FILE)
