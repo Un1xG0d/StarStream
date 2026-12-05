@@ -1,9 +1,10 @@
-flask
-geopy
+flask>=2.3
 gps3
-natsort
 numpy
 openai
+pillow
 pyngrok
 python-dotenv
 requests
+skyfield>=1.46
+waitress
