@@ -108,6 +108,19 @@ def test_startup_email_reports_problems():
 	assert "Tunnel: not available" in body and "SDR: NOT detected" in body and "GPS: receiver not detected" in body
 	assert body.index("Needs attention:") < body.index("- The ngrok tunnel is not online")
 
+def test_startup_email_treats_cached_gps_as_healthy():
+	"""Right after boot the email often sees a saved fix before live gpsd catches up."""
+	status = {
+		"station": {"fix": "cached", "location": {"source": "gps_cached", "lat": 42.1, "lon": -71.1}},
+		"sdr": {"detected": True, "devices": [{"product": "RTL2838UHIDIR"}]},
+		"next": None,
+	}
+	subject, body = mailer.startup_message("12-05-2026 08:00", "https://example.ngrok-free.app", status)
+	assert subject == "StarStream"
+	assert "GPS: using last good fix" in body
+	assert "Needs attention" not in body
+	assert "unavailable" not in body
+
 def test_email_is_skipped_cleanly_without_credentials():
 	assert mailer.is_configured() is False
 	with pytest.raises(mailer.MailError, match="GMAIL_ADDRESS"):

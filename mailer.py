@@ -47,20 +47,32 @@ def describe_status(status):
 	if not status:
 		return ["GPS: unknown", "SDR: unknown"], ["StarStream did not answer its status check."]
 	station = status.get("station", {})
+	location = station.get("location") or {}
+	source = {"gps": "live GPS", "gps_cached": "last known GPS fix", "manual": "manual coordinates", "none": "none"}.get(location.get("source"), "unknown")
+	# A fixed station only needs a location. Live GPS gaps are fine when a saved or manual position exists.
+	has_location = location.get("lat") is not None and location.get("source") in ("gps", "gps_cached", "manual")
 	fix = station.get("fix")
 	if fix in ("3d", "2d"):
 		used = station.get("satellites_used")
 		lines.append(f"GPS: {fix.upper()} fix" + (f" ({used} satellites)" if used else ""))
+	elif fix == "cached" or (has_location and location.get("source") == "gps_cached"):
+		lines.append("GPS: using last good fix")
 	elif fix == "searching":
 		lines.append("GPS: connected, no fix yet")
-		problems.append("The GPS has not acquired a fix yet. It can take a few minutes with a clear view of the sky.")
+		if not has_location:
+			problems.append("The GPS has not acquired a fix yet. It can take a few minutes with a clear view of the sky.")
 	elif fix == "no_device":
 		lines.append("GPS: receiver not detected")
-		problems.append("gpsd is running but sees no GPS receiver. Check the USB connection.")
+		if not has_location:
+			problems.append("gpsd is running but sees no GPS receiver. Check the USB connection.")
+	elif fix == "unavailable":
+		lines.append("GPS: gpsd not reachable yet")
+		if not has_location:
+			problems.append("gpsd is not reachable, so there is no station location yet.")
 	else:
-		lines.append("GPS: unavailable")
-		problems.append("gpsd is not reachable, so there is no live GPS.")
-	source = {"gps": "live GPS", "gps_cached": "last known GPS fix", "manual": "manual coordinates", "none": "none"}.get(station.get("location", {}).get("source"), "unknown")
+		lines.append("GPS: unknown")
+		if not has_location:
+			problems.append("GPS status is unclear and no station location is available.")
 	lines.append(f"Location source: {source}")
 	if source == "none":
 		problems.append("No station location is available, so passes cannot be scheduled.")
