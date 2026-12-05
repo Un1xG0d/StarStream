@@ -9,7 +9,7 @@
 	<meta name="apple-mobile-web-app-title" content="StarStream">
 	<meta name="csrf-token" content="{{ csrf }}">
 	<title>{{ title }} · StarStream</title>
-	<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+	<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
 	<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}">
 	{% block head %}{% endblock %}
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/starstream.css', v=asset) }}">
@@ -19,7 +19,7 @@
 
 <header class="topbar">
 	<a class="brand" href="/">
-		<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+		<img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
 		<span class="truncate">StarStream{% if station_name %} <span class="station">{{ station_name }}</span>{% endif %}</span>
 	</a>
 	<button class="status-chips" id="status-button" type="button" aria-label="Station status">
@@ -31,7 +31,7 @@
 
 <nav class="tabbar" aria-label="Sections">
 	<a class="rail-brand" href="/">
-		<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+		<img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
 		<span>StarStream</span>
 	</a>
 	{% for item in nav %}

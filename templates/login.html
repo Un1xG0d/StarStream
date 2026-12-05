@@ -5,13 +5,13 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="theme-color" content="#0a101c">
 	<title>Sign in · StarStream</title>
-	<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+	<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/starstream.css', v=asset) }}">
 </head>
 <body class="login-body">
 	<main class="card login-card">
 		<div class="logo">
-			<img src="{{ url_for('static', filename='img/favicon.png') }}" alt="">
+			<img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
 			<div>
 				<h1>StarStream</h1>
 				{% if station_name %}<div class="muted small">{{ station_name }}</div>{% endif %}
