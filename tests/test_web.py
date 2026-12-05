@@ -310,6 +310,20 @@ def test_manual_recording_request_is_validated(signed_in):
 	assert client.post("/api/record/stop", headers=headers).status_code == 409
 	assert controls.load_recordings() == []
 
+def test_manual_voice_recording_defaults_to_transcription(signed_in, monkeypatch):
+	"""A one-off frequency recording should ask for a transcript unless told not to."""
+	client, headers = signed_in
+	captured = {}
+	def fake_start(profile, duration, force=False, satellite=None):
+		captured.update(profile=profile, duration=duration)
+		return {"job": {"id": "manual:1"}}
+	monkeypatch.setattr(web.scheduler, "start_manual", fake_start)
+	monkeypatch.setattr(web, "tools", lambda: {"rtl_fm": True, "satdump": True})
+	assert client.post("/api/record/manual", json={"custom": {"type": "voice", "frequency_mhz": 162.475}, "duration_s": 60}, headers=headers).status_code == 200
+	assert captured["profile"]["transcribe"] is True
+	assert client.post("/api/record/manual", json={"custom": {"type": "audio", "frequency_mhz": 162.475, "transcribe": False}, "duration_s": 60}, headers=headers).status_code == 200
+	assert captured["profile"]["transcribe"] is False
+
 def test_recordings_can_be_filtered_and_deleted(signed_in):
 	client, headers = signed_in
 	base = {"timestamp": "12-01-2026 10:00:00", "frequency": "437.8", "status": "complete", "transcript": "", "image": "", "audio_file": ""}

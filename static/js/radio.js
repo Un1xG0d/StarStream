@@ -92,16 +92,21 @@
 		const form = document.getElementById("manual-form");
 		const previous = form.elements.source ? form.elements.source.value : (state.profiles[0] ? state.profiles[0].id : "custom");
 		const source = select({ name: "source" }, state.profiles.map((profile) => [profile.id, `${profile.name} · ${SS.megahertz(profile.frequency_mhz)}`]).concat([["custom", "Another frequency…"]]), previous);
+		const transcribe = toggle("Transcribe speech", { name: "transcribe", checked: true }, "Uses the OpenAI API when a key is configured.");
 		const custom = h("div", { class: "fields", hidden: true },
 			field("Frequency (MHz)", h("input", { name: "frequency_mhz", type: "number", inputMode: "decimal", step: "0.001", min: "24", max: "1766", placeholder: "145.800" })),
-			field("What to receive", select({ name: "type" }, Object.entries(state.types).filter(([kind]) => kind !== "lrpt"), "voice")));
+			field("What to receive", select({ name: "type" }, Object.entries(state.types).filter(([kind]) => kind !== "lrpt"), "voice")),
+			transcribe);
 		const minutes = h("input", { name: "minutes", type: "number", inputMode: "decimal", min: "0.5", max: "60", step: "0.5", value: "5" });
 		const sync = () => {
 			const profile = state.profiles.find((item) => item.id === source.value);
 			custom.hidden = Boolean(profile);
 			if (profile) minutes.value = String(Math.round((profile.max_duration_s || 600) / 30) / 2);
+			const kind = form.elements.type ? form.elements.type.value : "voice";
+			transcribe.hidden = Boolean(profile) || (kind !== "voice" && kind !== "audio");
 		};
 		source.addEventListener("change", sync);
+		custom.querySelector('[name="type"]').addEventListener("change", sync);
 		replace(form,
 			field("Record with", source),
 			custom,
@@ -115,7 +120,12 @@
 		const form = event.currentTarget;
 		const request = { duration_s: Math.round(Number(form.elements.minutes.value) * 60) };
 		if (form.elements.source.value === "custom") {
-			request.custom = { type: form.elements.type.value, frequency_mhz: form.elements.frequency_mhz.value, name: "Manual recording" };
+			request.custom = {
+				type: form.elements.type.value,
+				frequency_mhz: form.elements.frequency_mhz.value,
+				name: "Manual recording",
+				transcribe: Boolean(form.elements.transcribe && form.elements.transcribe.checked),
+			};
 		} else {
 			request.profile_id = form.elements.source.value;
 		}

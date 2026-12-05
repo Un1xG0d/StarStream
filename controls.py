@@ -808,6 +808,8 @@ def process_recording(recording_id, on_step=lambda step: None, force=False):
 					finally:
 						if os.path.isfile(excerpt_path):
 							os.remove(excerpt_path)
+				elif record_type in ("voice", "audio") and automatic and record.get("trigger") == "manual":
+					notes.append("Transcription skipped: \"Transcribe speech\" was switched off for this recording.")
 			except ProcessingError as error:
 				notes.append(str(error))
 			finally:

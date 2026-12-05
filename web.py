@@ -624,6 +624,10 @@ def api_record_manual():
 		custom = dict(data.get("custom") or {})
 		custom.update(schedule="manual", enabled=True)
 		custom.setdefault("name", "Manual recording")
+		# A one-off voice/audio recording is usually meant to be listened to; turn
+		# transcription on unless the request (or the form) says otherwise.
+		if custom.get("type", "voice") in ("voice", "audio"):
+			custom.setdefault("transcribe", True)
 		try:
 			profile = settings.validate_profile(custom)
 		except settings.ValidationError as error:

@@ -112,3 +112,11 @@ def test_without_an_api_key_nothing_is_sent(monkeypatch):
 	record = controls.get_recording("1796100003")
 	assert record["status"] == "complete" and record["transcript"] == ""
 	assert any("no OpenAI API key" in note for note in record["notes"])
+
+def test_manual_recording_explains_when_transcription_is_off(speech_service):
+	write_wav(new_recording("1796100004", trigger="manual", transcribe=False), hiss(5, 1), transmission(5, 2), hiss(5, 3))
+	controls.process_recording("1796100004")
+	assert speech_service == []
+	record = controls.get_recording("1796100004")
+	assert record["transcript"] == ""
+	assert any("Transcribe speech" in note and "switched off" in note for note in record["notes"])
