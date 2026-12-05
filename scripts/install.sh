@@ -310,12 +310,23 @@ for group in plugdev dialout; do
 	fi
 done
 
-# gpsd: start reading as soon as a GPS receiver is plugged in, without waiting for a program to ask.
+# gpsd: open the USB GPS at boot and keep reading without waiting for a client.
+# The common GlobalSat BU-353-S4 appears as /dev/ttyUSB0 (PL2303). The original
+# StarStream put that path in GPSD_OPTIONS; the correct place is DEVICES.
 if [ -f /etc/default/gpsd ]; then
-	if grep -q '^GPSD_OPTIONS=""' /etc/default/gpsd; then
+	GPSD_CHANGED=0
+	if grep -q '^GPSD_OPTIONS=""' /etc/default/gpsd || grep -q '^GPSD_OPTIONS="/dev/ttyUSB0"' /etc/default/gpsd; then
 		sudo cp -p /etc/default/gpsd "/etc/default/gpsd.starstream-backup-$STAMP"
-		sudo sed -i 's/^GPSD_OPTIONS=""/GPSD_OPTIONS="-n"/' /etc/default/gpsd
-		info "Set gpsd to keep the GPS receiver active (backup: /etc/default/gpsd.starstream-backup-$STAMP)."
+		sudo sed -i 's|^GPSD_OPTIONS=.*|GPSD_OPTIONS="-n"|' /etc/default/gpsd
+		GPSD_CHANGED=1
+	fi
+	if grep -q '^DEVICES=""' /etc/default/gpsd; then
+		[ "$GPSD_CHANGED" -eq 0 ] && sudo cp -p /etc/default/gpsd "/etc/default/gpsd.starstream-backup-$STAMP"
+		sudo sed -i 's|^DEVICES=""|DEVICES="/dev/ttyUSB0"|' /etc/default/gpsd
+		GPSD_CHANGED=1
+	fi
+	if [ "$GPSD_CHANGED" -eq 1 ]; then
+		info "Configured gpsd for /dev/ttyUSB0 with -n (backup: /etc/default/gpsd.starstream-backup-$STAMP)."
 		sudo systemctl restart gpsd.socket 2>/dev/null || true
 	else
 		info "Keeping your existing gpsd settings."
