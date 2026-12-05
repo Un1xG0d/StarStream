@@ -184,7 +184,7 @@
 
 	function renderRemote(status) {
 		const tunnel = status.tunnel;
-		const labels = { online: ["Online", "good"], waiting: ["Connecting", "warn"], blocked: ["Blocked", "warn"], error: ["Error", "bad"], stopped: ["Not running", "warn"], not_configured: ["Off", ""] };
+		const labels = { online: ["Online", "good"], waiting: ["Connecting", "warn"], blocked: ["Disabled", "warn"], error: ["Error", "bad"], stopped: ["Not running", "warn"], not_configured: ["Off", ""] };
 		const [label, kind] = labels[tunnel.status] || [tunnel.status, ""];
 		const parts = [SS.kv([
 			["ngrok tunnel", badge(label, kind)],

@@ -413,7 +413,7 @@ const SS = (() => {
 	}
 
 	function tunnelSummary(tunnel) {
-		const map = { online: ["good", "Remote on"], waiting: ["warn", "Connecting"], blocked: ["warn", "Blocked"], error: ["bad", "Remote error"],
+		const map = { online: ["good", "Remote on"], waiting: ["warn", "Connecting"], blocked: ["warn", "Disabled"], error: ["bad", "Remote error"],
 			stopped: ["warn", "Remote off"], not_configured: ["", "Local only"] };
 		return map[tunnel.status] || ["", "Remote"];
 	}
