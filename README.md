@@ -1,103 +1,161 @@
 # StarStream
-## Overview
-The idea behind this project is to automate the receiving and logging of communications from the [amateur radio repeater on the International Space Station](https://www.ariss.org/).
 
-It uses the real-time location of the ISS to determine distance from the user and automatically starts receiving through an attached SDR when the conditions are deemed acceptable.
+StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS receiver into an unattended satellite ground station. It tracks satellites, records the ones you choose when they pass overhead, decodes what it can, and shows everything in a simple web dashboard.
 
-It can also automatically capture and process NOAA weather satellite images.
-
-<h1 align="center">
-  <img src="https://github.com/Un1xG0d/StarStream/blob/master/images/picture_go_kit.png">
+<p align="center">
+  <img src="images/screenshot_dashboard.png" alt="The StarStream dashboard on a computer" width="70%">
+  <img src="images/screenshot_phone.png" alt="The StarStream dashboard on a phone" width="22%">
   <br>
-  <img src="https://github.com/Un1xG0d/StarStream/blob/master/images/screenshot_dashboard.png">
-  <br>
-  <img src="https://github.com/Un1xG0d/StarStream/blob/master/images/screenshot_recordings.png">
-</h1>
+  <img src="images/picture_go_kit.png" alt="The StarStream device assembly">
+</p>
 
-## Getting Started
-### Configure Raspberry Pi
-Install [Raspberry Pi OS Lite (64 bit)](https://www.raspberrypi.com/software/) onto your Raspberry Pi, configure the WiFi settings, and create an account with the username `admin`.
+## What it does
 
-This is the headless mode without a GUI, which will make the system last longer on battery power.
+- **Dashboard**: a live map of every tracked satellite, the next passes over your station, what the receiver is doing, and the health of the Pi.
+- **Satellites**: a searchable catalog (space stations, weather, amateur radio, science and more) with pass predictions and known downlink frequencies for each satellite.
+- **Radio**: recording profiles you can create, edit and switch on or off, a schedule of upcoming recordings, and a "record now" button. Profiles for the ISS voice repeater (437.800 MHz), ISS packet radio / APRS (145.825 MHz) and ISS SSTV are included.
+- **Weather**: images from the Meteor-M satellites (LRPT on 137.9 MHz), decoded with SatDump. The NOAA APT satellites were switched off in 2025; images you captured from them remain in the gallery.
+- **Recordings**: everything that was recorded, with audio, transcripts, decoded packets and images, filters and search.
+- **SSTV Events**: upcoming ISS slow-scan television events, read from the official ARISS announcements, with the passes you could receive and optional automatic recording.
+- **Settings**: station location, receiver, tracking, email, remote access, password and system status.
 
-### Install dependencies
-Install required software with the commands:
+Satellite positions and passes are calculated on the Pi from orbital elements (CelesTrak), so the map keeps working without an internet connection. Your GPS position stays on the Pi.
+
+## What you need
+
+- Raspberry Pi 4 (or newer) with [Raspberry Pi OS Lite (64-bit)](https://www.raspberrypi.com/software/)
+- An RTL-SDR receiver, for example the [RTL-SDR Blog kit](https://a.co/d/3p9rCar), and an antenna for the bands you want (2 m / 70 cm for the ISS, 137 MHz for weather satellites)
+- Optional: a USB GPS receiver such as the [GlobalSat BU-353-S4](https://www.amazon.com/GlobalSat-BU-353-S4-Receiver-Black-Improved-New/dp/B098L799NH). Without one, enter your coordinates under Settings.
+
+## Install
+
+On the Raspberry Pi, as your normal user:
+
 ```
-sudo apt install -y gpsd gpsd-clients python3-pip rtl-sdr sox
-pip3 install -r requirements.txt
-```
-
-You will also need to install the [NOAA-APT image decoder](https://noaa-apt.mbernardi.com.ar/):
-```
-wget https://github.com/martinber/noaa-apt/releases/download/v1.4.1/noaa-apt-1.4.1-aarch64-linux-gnu-nogui.zip -O /home/admin/StarStream/decoder/noaa-apt-1.4.1-aarch64-linux-gnu-nogui.zip
-unzip /home/admin/StarStream/decoder/noaa-apt-1.4.1-aarch64-linux-gnu-nogui.zip -d /home/admin/StarStream/decoder/
-rm -rf /home/admin/StarStream/decoder/noaa-apt-1.4.1-aarch64-linux-gnu-nogui.zip
-```
-
-You may need to configure GPSD to use your [USB GPS receiver](https://www.amazon.com/GlobalSat-BU-353-S4-Receiver-Black-Improved-New/dp/B098L799NH):
-```
-sudo sed -i 's/GPSD_OPTIONS=""/GPSD_OPTIONS="\/dev\/ttyUSB0"/' /etc/default/gpsd
-```
-
-### Set up API accounts
-You will need to create an [OpenAI API key](https://openai.com/blog/openai-api) to handle the audio-to-text transcriptions, and an [ngrok token](https://ngrok.com/) to expose the Flask app to the internet without any additional setup like port forwarding.
-
-You will also need to create a [Gmail app password](https://myaccount.google.com/apppasswords) to send the latest dashboard URL to yourself when the app is started.
-
-If you want to capture images from the NOAA satellites, you will also need an API key for the [N2YO API](https://www.n2yo.com/login/register/).
-
-Once you have these, create a `.env` file in the root project directory and populate it with your personal tokens:
-```
-GMAIL_ADDRESS=example@gmail.com
-GMAIL_APP_PASSWORD=xxxxxxxxxxxxxxxxxxx
-N2YO_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxx
-NGROK_AUTHTOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-OPENAI_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+sudo apt install -y git make
+git clone https://github.com/Un1xG0d/StarStream.git
+cd StarStream
+make install
 ```
 
-### Connect your SDR
-Before starting the trackers, make sure your SDR is connected via USB. I am using the RTL-SDR kit from [this link](https://a.co/d/3p9rCar).
+`make install` installs the system packages (rtl-sdr, sox, multimon-ng, gpsd, SatDump), creates a Python environment in `.venv`, sets up three systemd services that start on boot, and asks you to choose the dashboard password. It works for any user name and folder, and it is safe to run again at any time: it never overwrites your settings, your `.env` or your recordings.
 
-### Run the bootstrap script
-Run `bootstrap.sh` once to configure a crontab that automatically starts both the tracking scripts and the web dashboard on boot.
+When it finishes, open `http://<name-of-your-pi>.local:8000` from a device on the same network.
+
+If the receiver was plugged in during the first install, restart the Pi once so the receiver driver change takes effect.
+
+### Optional services
+
+Three features need an account elsewhere. All are optional; StarStream works without any of them. Put the values in the `.env` file in the StarStream folder (`.env.example` explains each one), then run `make restart`.
+
+| Variable | What it enables |
+| --- | --- |
+| `NGROK_AUTHTOKEN` | Remote access to the dashboard through an [ngrok](https://ngrok.com/) tunnel |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | An email with the dashboard address every time the Pi starts ([create an app password](https://myaccount.google.com/apppasswords)) |
+| `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings |
+
+`N2YO_API_KEY` from earlier installations is no longer used; you can leave it in place.
+
+## Everyday commands
+
+Run these in the StarStream folder on the Pi.
+
+| Command | What it does |
+| --- | --- |
+| `make status` | Show whether the services are running |
+| `make logs` | Follow the service logs |
+| `make doctor` | Check the receiver, GPS, programs and configuration, with advice for anything that is wrong |
+| `make restart` | Restart the services (after editing `.env`) |
+| `make configure` | Change the dashboard password or station name |
+| `make update` | Get the latest version and apply it |
+| `make stop` / `make start` | Stop or start the services |
+
+## Using it
+
+**Location.** With a GPS receiver the station location is automatic. The last fix is saved, so after a restart indoors StarStream carries on with the saved position. Without GPS, enter coordinates under Settings > Station.
+
+**Recording profiles.** A profile says what to record and how: satellite, frequency, mode, minimum elevation, and whether to record every pass, only during SSTV events, or only by hand. There is one receiver, so when two passes overlap the profile with the higher priority gets it; the Radio page shows what was skipped and why. A pass that only partly overlaps is shortened instead of dropped.
+
+**ISS.** The voice repeater profile is on by default. Switch on the packet profile to decode APRS packets from 145.825 MHz. The SSTV profile records only while an event is active (see below).
+
+**Weather images.** Switch on a Meteor-M profile on the Weather page. A pass above about 30 degrees with a 137 MHz antenna gives the best images. SatDump receives and decodes during the pass, and the images appear in the gallery a few minutes after it ends.
+
+**SSTV events.** The ISS transmits pictures a few times a year. StarStream reads the announcements from [ARISS](https://www.ariss.org/upcoming-sstv-events.html) and lists each event with its dates, frequency and mode. Switch on "Record this event automatically" and enable the ISS SSTV profile, and every usable pass during the event is recorded and decoded. Events that are announced without complete details are listed but not recorded. You can also add an event yourself.
+
+**Remote access.** With `NGROK_AUTHTOKEN` set, the dashboard is reachable from anywhere at the address shown under Settings > Remote access and in the start-up email. The address changes when the tunnel restarts unless you reserve a domain in your ngrok account and set `NGROK_DOMAIN`.
+
+## Security
+
+- Every page, recording and control needs the dashboard password, at home and through the tunnel. The tunnel is not opened until a password has been set.
+- The password can first be chosen only from your local network or with `make configure`, never through the tunnel.
+- Repeated wrong passwords are slowed down, and failed attempts are written to the activity log.
+- Credentials in `.env` are never shown in the dashboard or sent to the browser; the interface only shows whether each one is set.
+- Settings that name programs StarStream runs (the SatDump path and an optional external SSTV decoder) can be changed only in `data/settings.json` on the Pi, not from the browser.
+
+Choose a strong password if you enable remote access: it is the only thing between the internet and your station.
+
+## How it works
+
 ```
-bash bootstrap.sh
+web.py          the web application; also starts the three workers below
+  station.py    reads the GPS through gpsd; falls back to the saved or manual location
+  tracker.py    the scheduler: plans recordings, resolves conflicts, owns the receiver
+  controls.py   the capture pipeline (rtl_fm or SatDump, then sox and the decoders) and the recording history
+catalog.py      orbital elements from CelesTrak and transmitter data from SatNOGS, cached on disk
+calculations.py positions and passes (SGP4 through skyfield)
+events.py       SSTV events from the ARISS announcements
+sstv.py         SSTV decoder (Robot 36/72 and the PD modes)
+settings.py     settings, recording profiles and the dashboard password
+tunnel.py       keeps the ngrok tunnel open            (starstream-tunnel service)
+notify.py       sends the start-up email via mailer.py (starstream-notify service)
+status.py       system health for the status panel
 ```
 
-### Start the ISS tracking script
-Start the ISS tracking script as a background process:
+The interface is plain HTML, CSS and JavaScript served by Flask, with Leaflet for the map and satellite.js for satellite positions in the browser. Both are included in the repository, so the dashboard needs no internet connection.
+
+Where things are kept:
+
+| Path | Contents |
+| --- | --- |
+| `.env` | Optional credentials |
+| `data/` | Settings, recording profiles, password hash, cached satellite and event data |
+| `logs/recordings.json` | Recording history |
+| `logs/output.log` | Activity log (also under Settings > System) |
+| `static/recordings/`, `static/images/` | Audio and images |
+
+To back up a station, copy `.env`, `data/`, `logs/` and those two media folders.
+
+## Troubleshooting
+
+Start with `make doctor`. It checks each part and says what to do about anything it finds.
+
+| Problem | What to check |
+| --- | --- |
+| The dashboard does not open | `make status`, then `make logs`. The address is `http://<pi-name>.local:8000`; try the Pi's IP address if `.local` names do not work on your network. |
+| "No RTL-SDR receiver found" | Reseat the receiver, prefer a USB 2 port or a powered hub, then `make doctor`. After the first install, restart the Pi once. |
+| Recordings fail with "usb_claim_interface" or "device busy" | Another program is using the receiver. Restart the Pi; if it persists, run `make install` again to remove leftovers of the original start-up script. |
+| No GPS fix | The receiver needs a view of the sky and can take several minutes. Check `cgps`. StarStream uses the last saved position meanwhile. |
+| No passes are listed | StarStream needs a location (GPS fix or manual coordinates) and satellite data (downloaded automatically when online; see Settings > System). |
+| Weather passes record but give no image | Use a 137 MHz antenna with a clear view, prefer passes above 30 degrees, and try a fixed gain (around 35 to 40 dB) in the profile. The capture log in the recording's details shows whether SatDump locked onto the signal. |
+| No remote address | Settings > Remote access shows the reason. The tunnel needs `NGROK_AUTHTOKEN`, a dashboard password and an internet connection. Details: `journalctl -u starstream-tunnel -n 50`. |
+| No start-up email | Use "Send a test email" under Settings > Email; the message explains what Gmail rejected. An app password is required, not your normal Gmail password. |
+| Forgotten dashboard password | Run `make configure` on the Pi. |
+
+## Development
+
+StarStream runs on a Mac or Linux computer without a receiver or GPS; the dashboard then shows that they are missing.
+
 ```
-python3 tracker_iss.py &
+make dev      # run the dashboard at http://localhost:8000
+make test     # run the automated tests
 ```
 
-This script will constantly query the location of the ISS and will start recording when the distance is less than 750 miles away from your current location and the elevation is more than 15 degrees. You can adjust these variables in the `config` object.
-
-### Start the NOAA tracking script
-Start the NOAA tracking script as a background process:
-```
-python3 tracker_noaa.py &
-```
-
-This script collects a list of NOAA satellite passes overhead of your location. It constantly compares the timestamps of the future passes to the current timestamp, and starts recording when the satellite is nearby. It will automatically process each recording into a satellite image, which you can view on the web interface.
-
-### Launch the web interface
-```
-python3 web.py
-```
-
-The Dashboard page has general information on the status of the ISS, your recordings, and a map of the real-time position of the ISS. It also displays a list of future NOAA satellite passes at your location.
-
-The Recordings page lets you analyze individual captures, play the converted audio files, read transcripts of the communications, and view any processed satellite images.
-
-The Controls page allows you to specify parameters and manually capture a recording.
-
-The Logs page displays the most recent output of the tracker scripts.
+The tests use saved copies of satellite data and ARISS announcements and stand-in programs for the receiver, so they need no hardware and no internet connection. `STARSTREAM_PORT` and `STARSTREAM_DATA_DIR` (see `settings.py`) let a development copy run next to a real one.
 
 ## References
-[NOAA-APT Image Decoder Documentation](https://noaa-apt.mbernardi.com.ar/usage.html#terminal-1)
 
-[N2YO API Documentation](https://www.n2yo.com/api/#radiopasses)
-
-[Where the ISS at? API Documentation](https://wheretheiss.at/w/developer)
-
-[RTL_FM Documentation](https://manpages.ubuntu.com/manpages/trusty/man1/rtl_fm.1.html)
+- Orbital elements: [CelesTrak](https://celestrak.org/)
+- Transmitter frequencies: [SatNOGS DB](https://db.satnogs.org/) (CC BY-SA 4.0)
+- SSTV event announcements: [ARISS](https://www.ariss.org/)
+- Map data: [Natural Earth](https://www.naturalearthdata.com/); optional detailed map tiles from OpenStreetMap contributors and CARTO
+- Software: [Leaflet](https://leafletjs.com/), [satellite.js](https://github.com/shashwatak/satellite-js), [Skyfield](https://rhodesmill.org/skyfield/), [rtl-sdr](https://osmocom.org/projects/rtl-sdr/wiki), [SoX](https://sox.sourceforge.net/), [multimon-ng](https://github.com/EliasOenal/multimon-ng), [SatDump](https://www.satdump.org/), [gpsd](https://gpsd.gitlab.io/gpsd/), [noaa-apt](https://noaa-apt.mbernardi.com.ar/)
