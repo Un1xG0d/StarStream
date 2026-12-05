@@ -377,7 +377,7 @@ dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width:
 		min-height: 320px;
 		aspect-ratio: auto;
 	}
-	.dash .chips { margin-top: 10px; padding: 0; gap: 8px; }
+	.dash .chips { margin-top: 16px; padding: 0; }
 	.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 	.grid.two > .card + .card { margin-top: 0; }
 	.settings-nav { margin: 0 0 14px; padding: 0 0 4px; }
