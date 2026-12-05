@@ -35,8 +35,9 @@
 
 	function fitWorld() {
 		const size = map.getSize();
-		// One world is 256 px wide at zoom 0 and doubles with every zoom level.
-		const zoom = Math.max(0, Math.floor(Math.log2(size.x / 256) * 4) / 4);
+		// One world is a 256 px square at zoom 0 and doubles each level. Use the larger
+		// of the two axes so a tall pane is filled instead of showing empty bands.
+		const zoom = Math.max(0, Math.floor(Math.max(Math.log2(size.x / 256), Math.log2(size.y / 256)) * 4) / 4);
 		map.setMinZoom(zoom);
 		map.setView([15, 0], zoom, { animate: false });
 	}

@@ -261,7 +261,9 @@ dialog[open] { display: flex; flex-direction: column; }
 
 /* ---- Map ---- */
 
-.map-wrap { position: relative; margin: -14px calc(-12px - var(--safe-right)) 12px calc(-12px - var(--safe-left)); height: 55vh; height: 55dvh; min-height: 300px; background: #070c16; border-bottom: 1px solid var(--border); }
+/* Keep the pane close to the map's native shape so "show the whole world" does not
+   leave empty bands above/below the land (Web Mercator world is roughly square). */
+.map-wrap { position: relative; margin: -14px calc(-12px - var(--safe-right)) 12px calc(-12px - var(--safe-left)); height: auto; aspect-ratio: 1.2 / 1; max-height: 48dvh; min-height: 220px; background: #070c16; border-bottom: 1px solid var(--border); }
 #map { position: absolute; inset: 0; background: #070c16; font: inherit; }
 .leaflet-container { background: #070c16; color: var(--text); }
 .leaflet-container a { color: var(--accent); }
@@ -372,10 +374,11 @@ dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width:
 	.dash .map-col { position: sticky; top: calc(var(--topbar) + 20px); min-width: 0; }
 	.dash .map-wrap {
 		width: 100%;
-		/* Leave room below for the category chips so they are not clipped. */
-		height: calc(100dvh - var(--topbar) - 112px);
+		/* Fill the column width; cap height so the world view is not letterboxed. */
+		height: auto;
+		aspect-ratio: 1.45 / 1;
+		max-height: calc(100dvh - var(--topbar) - 112px);
 		min-height: 320px;
-		aspect-ratio: auto;
 	}
 	.dash .chips { margin-top: 16px; padding: 0; }
 	.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
