@@ -6,7 +6,7 @@ StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS receiver into
   <img src="static/img/screenshot_computer.png" alt="The StarStream dashboard on a computer" width="70%">
   <img src="static/img/screenshot_phone.png" alt="The StarStream dashboard on a phone" width="22%">
   <br>
-  <img src="static/img/picture_device.png" alt="The StarStream device assembly">
+  <img src="static/img/picture_device.png" alt="The StarStream device assembly" width="92%">
 </p>
 
 ## What it does
@@ -14,12 +14,12 @@ StarStream turns a Raspberry Pi, an RTL-SDR receiver and a USB GPS receiver into
 - **Dashboard**: a live map of every tracked satellite, the next passes over your station, what the receiver is doing, and the health of the Pi.
 - **Satellites**: a searchable catalog (space stations, weather, amateur radio, science and more) with pass predictions and known downlink frequencies for each satellite.
 - **Radio**: recording profiles you can create, edit and switch on or off, a schedule of upcoming recordings, and a "record now" button. Profiles for the ISS voice repeater (437.800 MHz), ISS packet radio / APRS (145.825 MHz) and ISS SSTV are included.
-- **Weather**: images from the Meteor-M satellites (LRPT on 137.9 MHz), decoded with SatDump. The NOAA APT satellites were switched off in 2025; images you captured from them remain in the gallery.
+- **Weather**: images from the Meteor-M satellites (LRPT on 137.9 MHz), decoded with [SatDump](https://www.satdump.org/). The NOAA APT satellites were switched off in 2025; images you captured from them remain in the gallery.
 - **Recordings**: everything that was recorded, with audio, transcripts, decoded packets and images, filters and search.
-- **SSTV Events**: upcoming ISS slow-scan television events, read from the official ARISS announcements, with the passes you could receive and optional automatic recording.
+- **SSTV Events**: upcoming ISS slow-scan television events, read from the official [ARISS](https://www.ariss.org/) announcements, with the passes you could receive and optional automatic recording.
 - **Settings**: station location, receiver, tracking, email, remote access, password and system status.
 
-Satellite positions and passes are calculated on the Pi from orbital elements (CelesTrak), so the map keeps working without an internet connection. Your GPS position stays on the Pi.
+Satellite positions and passes are calculated on the Pi from orbital elements ([CelesTrak](https://celestrak.org/)), so the map keeps working without an internet connection. Your GPS position stays on the Pi.
 
 ## What you need
 
@@ -38,7 +38,7 @@ cd StarStream
 make install
 ```
 
-`make install` installs the system packages (rtl-sdr, sox, multimon-ng, gpsd, SatDump), creates a Python environment in `.venv`, sets up three systemd services that start on boot, and asks you to choose the dashboard password. It works for any user name and folder, and it is safe to run again at any time: it never overwrites your settings, your `.env` or your recordings.
+`make install` installs the system packages ([rtl-sdr](https://osmocom.org/projects/rtl-sdr/wiki), [SoX](https://sox.sourceforge.net/), [multimon-ng](https://github.com/EliasOenal/multimon-ng), [gpsd](https://gpsd.gitlab.io/gpsd/), [SatDump](https://www.satdump.org/)), creates a Python environment in `.venv`, sets up three systemd services that start on boot, and asks you to choose the dashboard password. It works for any user name and folder, and it is safe to run again at any time: it never overwrites your settings, your `.env` or your recordings.
 
 When it finishes, open `http://<name-of-your-pi>.local:8000` from a device on the same network.
 
@@ -52,7 +52,7 @@ Three features need an account elsewhere. All are optional; StarStream works wit
 | --- | --- |
 | `NGROK_AUTHTOKEN` | Remote access to the dashboard through an [ngrok](https://ngrok.com/) tunnel |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | An email with the dashboard address every time the Pi starts ([create an app password](https://myaccount.google.com/apppasswords)) |
-| `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings. Only the parts of a recording in which a transmission was heard are sent; a pass with nothing but hiss is not sent at all. |
+| `OPENAI_API_KEY` | Speech-to-text transcripts of voice recordings ([OpenAI](https://platform.openai.com/)). Only the parts of a recording in which a transmission was heard are sent; a pass with nothing but hiss is not sent at all. |
 
 `N2YO_API_KEY` from earlier installations is no longer used; you can leave it in place.
 
@@ -81,7 +81,7 @@ Run these in the StarStream folder on the Pi.
 
 **Weather images.** Switch on a Meteor-M profile on the Weather page. A pass above about 30 degrees with a 137 MHz antenna gives the best images. SatDump receives and decodes during the pass, and the images appear in the gallery a few minutes after it ends.
 
-**SSTV events.** The ISS transmits pictures a few times a year. StarStream reads the announcements from [ARISS](https://www.ariss.org/upcoming-sstv-events.html) and lists each event with its dates, frequency and mode. Switch on "Record this event automatically" and enable the ISS SSTV profile, and every usable pass during the event is recorded and decoded. Events that are announced without complete details are listed but not recorded. You can also add an event yourself.
+**SSTV events.** The ISS transmits pictures a few times a year. StarStream reads the announcements from [ARISS](https://www.ariss.org/upcoming-sstv-events.html) (Amateur Radio on the International Space Station) and lists each event with its dates, frequency and mode. Switch on "Record this event automatically" and enable the ISS SSTV profile, and every usable pass during the event is recorded and decoded. Events that are announced without complete details are listed but not recorded. You can also add an event yourself.
 
 **Remote access.** With `NGROK_AUTHTOKEN` set, the dashboard is reachable from anywhere at the address shown under Settings > Remote access and in the start-up email. The address changes when the tunnel restarts unless you reserve a domain in your ngrok account and set `NGROK_DOMAIN`.
 
@@ -112,7 +112,9 @@ notify.py       sends the start-up email via mailer.py (starstream-notify servic
 status.py       system health for the status panel
 ```
 
-The interface is plain HTML, CSS and JavaScript served by Flask, with Leaflet for the map and satellite.js for satellite positions in the browser. Both are included in the repository, so the dashboard needs no internet connection.
+Orbital elements come from [CelesTrak](https://celestrak.org/); transmitter frequencies from [SatNOGS DB](https://db.satnogs.org/) (CC BY-SA 4.0). Positions and passes use [Skyfield](https://rhodesmill.org/skyfield/).
+
+The interface is plain HTML, CSS and JavaScript served by [Flask](https://flask.palletsprojects.com/), with [Leaflet](https://leafletjs.com/) for the map and [satellite.js](https://github.com/shashwatak/satellite-js) for satellite positions in the browser. Both front-end libraries are included in the repository, so the dashboard needs no internet connection.
 
 Where things are kept:
 
