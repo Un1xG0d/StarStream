@@ -363,18 +363,21 @@ dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width:
 	.tabbar .full { display: inline; }
 	.tabbar a.rail-brand { display: flex; height: auto; padding: 4px 10px 16px; font-size: 17px; background: none; color: var(--text); }
 	.tabbar .nav-foot { display: block; margin-top: auto; padding: 8px 12px; color: var(--muted); font-size: 12px; }
-	.page { max-width: none; padding: 16px 16px 28px; }
+	.page { padding: 20px 24px 32px; }
+	body[data-page="dashboard"] .page { max-width: none; }
 	.toasts { bottom: 20px; left: calc(var(--rail) + 20px); right: 20px; }
 	.save-bar { bottom: 16px; }
 	.map-wrap { margin: 0; height: auto; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 	.dash { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
-	.dash .map-col { position: sticky; top: calc(var(--topbar) + 16px); min-width: 0; }
+	.dash .map-col { position: sticky; top: calc(var(--topbar) + 20px); min-width: 0; }
 	.dash .map-wrap {
 		width: 100%;
-		height: calc(100dvh - var(--topbar) - 48px);
-		min-height: 360px;
+		/* Leave room below for the category chips so they are not clipped. */
+		height: calc(100dvh - var(--topbar) - 112px);
+		min-height: 320px;
 		aspect-ratio: auto;
 	}
+	.dash .chips { margin-top: 10px; padding: 0; gap: 8px; }
 	.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 	.grid.two > .card + .card { margin-top: 0; }
 	.settings-nav { margin: 0 0 14px; padding: 0 0 4px; }
