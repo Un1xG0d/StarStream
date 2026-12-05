@@ -112,14 +112,16 @@ def check_receiver():
 	else:
 		report("fail", "No RTL-SDR receiver found on USB", "Plug it in (preferably into a USB 2 port or powered hub) and run `make doctor` again.")
 	loaded = read("/proc/modules") or ""
-	# The radio programs take the receiver away from the TV driver each time they start, so a
+	# The radio programs take the receiver away from the kernel driver each time they start, so a
 	# loaded driver is not an error; switching it off (the installer does) just avoids the detour.
-	if "dvb_usb_rtl28xxu" not in loaded:
-		report("ok", "DVB-T driver is not in the way")
+	kernel_sdr = any(name in loaded for name in ("dvb_usb_rtl28xxu", "rtl2832_sdr"))
+	if not kernel_sdr:
+		report("ok", "Kernel RTL/DVB driver is not in the way")
 	elif os.path.exists("/etc/modprobe.d/starstream-rtlsdr.conf"):
-		report("warn", "The DVB-T (television) driver stays loaded until the next restart", "Recording works in the meantime. Restart the Raspberry Pi when convenient: `sudo reboot`.")
+		report("warn", "The kernel RTL/DVB driver stays loaded until the next restart",
+			"Recording often still works. Restart the Raspberry Pi when convenient: `sudo reboot`.")
 	else:
-		report("warn", "The DVB-T (television) driver is loaded", "Run `make install`, then restart the Raspberry Pi.")
+		report("warn", "The kernel RTL/DVB driver is loaded", "Run `make install`, then restart the Raspberry Pi.")
 	if shutil.which("id"):
 		_status, groups = run(["id", "-nG"])
 		_status, all_groups = run(["id", "-nG", os.environ.get("USER", "")])

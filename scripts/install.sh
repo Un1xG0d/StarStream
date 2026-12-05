@@ -142,13 +142,20 @@ c_library_at_least() {
 }
 TOO_OLD="this system (${PRETTY_NAME:-unknown}) is older than Raspberry Pi OS 12 (bookworm), which SatDump needs. Everything except weather images works here. For weather images, put the current Raspberry Pi OS Lite (64-bit) on the SD card and run 'make install' again."
 
+# Prefer the distro package when one exists (Debian 13+ / Raspberry Pi OS based on
+# Trixie ship satdump in apt). The GitHub .deb targets Debian 12 and its library
+# versions, so it often fails to install on newer systems.
+satdump_in_apt() {
+	apt-cache show satdump >/dev/null 2>&1
+}
+
 if satdump_runs; then
 	info "SatDump is already installed."
 elif command -v satdump >/dev/null; then
 	warn "SatDump is installed but cannot start: $TOO_OLD"
 elif [ "$ONLINE" -eq 0 ]; then
 	warn "SatDump was not installed (no internet). Weather images need it."
-elif apt-cache policy satdump 2>/dev/null | grep -q 'Candidate: [0-9]'; then
+elif satdump_in_apt; then
 	info "Installing SatDump from the system package list."
 	if apt_install satdump && satdump_runs; then
 		info "SatDump installed."
@@ -165,6 +172,8 @@ else
 	chmod 644 "$DEB"
 	if curl -fL --retry 3 -o "$DEB" "$SATDUMP_DEB_URL" && apt_install "$DEB" && satdump_runs; then
 		info "SatDump installed."
+	elif satdump_in_apt && apt_install satdump && satdump_runs; then
+		info "The downloaded package did not fit this system; installed SatDump from apt instead."
 	else
 		warn "SatDump could not be installed automatically. See https://www.satdump.org/ and install it by hand; everything except weather images works without it."
 	fi
@@ -271,12 +280,28 @@ chmod 600 .env
 # ---------------------------------------------------------------------------
 step "Giving StarStream access to the receiver and GPS"
 # ---------------------------------------------------------------------------
-# Linux loads a TV-tuner driver for RTL-SDR dongles, which blocks rtl_fm. Tell it not to.
+# Linux loads a TV-tuner / SDR kernel driver for RTL-SDR dongles, which blocks rtl_fm
+# and SatDump. Tell it not to. Debian 13 also ships rtl2832_sdr; keep that blacklisted too.
 BLACKLIST=/etc/modprobe.d/starstream-rtlsdr.conf
-if [ ! -f "$BLACKLIST" ]; then
-	printf '# Added by StarStream: keep the DVB-T driver away from the RTL-SDR receiver.\nblacklist dvb_usb_rtl28xxu\nblacklist rtl2832\nblacklist rtl2830\n' | sudo tee "$BLACKLIST" >/dev/null
-	sudo modprobe -r dvb_usb_rtl28xxu 2>/dev/null || true
-	info "Blocked the DVB-T driver ($BLACKLIST)."
+BLACKLIST_BODY='# Added by StarStream: keep the kernel TV/SDR drivers away from the RTL-SDR receiver.
+blacklist dvb_usb_rtl28xxu
+blacklist dvb_usb_v2
+blacklist rtl2832_sdr
+blacklist rtl2832
+blacklist rtl2830
+'
+if [ ! -f "$BLACKLIST" ] || ! grep -q 'rtl2832_sdr' "$BLACKLIST" 2>/dev/null; then
+	printf '%s' "$BLACKLIST_BODY" | sudo tee "$BLACKLIST" >/dev/null
+	info "Blocked the kernel RTL/DVB drivers ($BLACKLIST)."
+fi
+# Best-effort unload if the dongle was already claimed before the blacklist applied.
+for module in rtl2832_sdr dvb_usb_rtl28xxu dvb_usb_v2 rtl2832 rtl2830; do
+	sudo modprobe -r "$module" 2>/dev/null || true
+done
+# Re-apply the rtl-sdr udev rule so the device is group-writable by plugdev.
+if [ -e /dev/bus/usb ]; then
+	sudo udevadm control --reload-rules 2>/dev/null || true
+	sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=0bda 2>/dev/null || true
 fi
 for group in plugdev dialout; do
 	if getent group "$group" >/dev/null && ! id -nG "$APP_USER" | tr ' ' '\n' | grep -qx "$group"; then
